@@ -100,7 +100,7 @@ La prueba E2E usa `playwright-core` y busca Microsoft Edge o Google Chrome insta
 BROWSER_PATH="/ruta/al/chrome" pnpm test:e2e
 ```
 
-Cubre: portada y filtros, libro y CSV, campaña y evidencia, alta/verificación de una donación monetaria, sincronización en vivo, inventario, error de sobrestock, entrega en especie, respaldo, secciones del panel, navegación móvil y ausencia de desbordamiento horizontal.
+Cubre: portada y filtros, libro y CSV, campaña y evidencia, alta/verificación de una donación monetaria, sincronización en vivo, inventario, error de sobrestock, entrega en especie, respaldo, secciones del panel, navegación móvil y ausencia de desbordamiento horizontal. Además ejecuta **axe-core** en las 9 vistas principales y exige cero violaciones automatizadas de accesibilidad.
 
 ## Arquitectura en 30 segundos
 

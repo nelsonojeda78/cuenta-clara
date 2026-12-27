@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { existsSync, mkdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { createStaticServer } from './serve.mjs';
 
 if (!process.env.TEMP) {
@@ -18,6 +19,8 @@ if (!process.env.TEMP) {
 }
 
 const { chromium } = await import('playwright-core');
+const require = createRequire(import.meta.url);
+const axePath = require.resolve('axe-core/axe.min.js');
 
 function findBrowser() {
   if (process.env.BROWSER_PATH) return process.env.BROWSER_PATH;
@@ -232,8 +235,24 @@ try {
   assert.equal(await mobilePage.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 0);
   await mobile.close();
 
+  console.log('8. Accesibilidad automatizada con axe-core');
+  const a11yPage = await context.newPage(); watch(a11yPage, 'accesibilidad');
+  const a11yTargets = [
+    ['inicio', 'index.html'], ['transparencia', 'transparencia.html'], ['campaña', 'campana.html?id=manabi-agua'],
+    ['panel-resumen', 'panel.html#resumen'], ['panel-donaciones', 'panel.html#donaciones'], ['panel-entregas', 'panel.html#entregas'],
+    ['panel-inventario', 'panel.html#inventario'], ['panel-campañas', 'panel.html#campanas'], ['panel-ajustes', 'panel.html#ajustes']
+  ];
+  for (const [name, url] of a11yTargets) {
+    await a11yPage.goto(base + '/' + url, { waitUntil: 'networkidle' });
+    await a11yPage.waitForTimeout(300);
+    await a11yPage.addScriptTag({ path: axePath });
+    const violations = await a11yPage.evaluate(async () => (await axe.run(document, { resultTypes: ['violations'] })).violations.map((violation) => ({ id: violation.id, impact: violation.impact, nodes: violation.nodes.length, targets: violation.nodes.slice(0, 3).map((node) => node.target.join(' ')) })));
+    assert.equal(violations.length, 0, name + ': ' + JSON.stringify(violations));
+  }
+  await a11yPage.close();
+
   assert.deepEqual(pageErrors, [], 'Errores de página/consola durante la prueba');
-  console.log('E2E OK · 7 grupos de comprobaciones superados.');
+  console.log('E2E OK · 8 grupos de comprobaciones superados (incluye 9 vistas sin violaciones de axe-core).');
 } finally {
   if (browser) await browser.close();
   await new Promise((resolve) => server.close(resolve));

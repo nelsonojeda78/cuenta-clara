@@ -15,7 +15,7 @@ export function brandMark(extraClass = '') {
 function demoStrip() {
   if (!CONFIG.demoMode) return '';
   return [
-    '<div class="demo-strip" role="note">',
+    '<div class="demo-strip" role="region" aria-label="Aviso de demostración">',
     '  <div class="container demo-strip-inner">',
     '    <span class="demo-strip-label">' + icon('info') + ' Prototipo de demostración</span>',
     '    <span class="demo-strip-text">Las campañas, personas y cifras son ficticias. No se reciben donaciones reales.</span>',
