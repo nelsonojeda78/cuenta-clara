@@ -1,0 +1,16 @@
+{
+  "name": "cuenta-clara",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Portal de transparencia para campañas de ayuda solidaria: donaciones, entregas, evidencias y prueba social.",
+  "scripts": {
+    "serve": "node scripts/serve.mjs",
+    "test": "node --test tests/cuenta-clara.test.mjs",
+    "test:e2e": "node scripts/verificar-navegador.mjs"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "playwright-core": "^1.66.1"
+  }
+}

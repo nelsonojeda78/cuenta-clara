@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="es-EC">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Libro abierto · Cuenta Clara</title>
+  <meta name="description" content="Consulta en tiempo real las donaciones, entregas y evidencias verificadas de las campañas de Cuenta Clara. Descarga el libro en CSV.">
+  <meta name="theme-color" content="#052f2b">
+  <link rel="icon" type="image/svg+xml" href="assets/img/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..650&family=Manrope:wght@400;500;600;650;700;750;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/styles.css">
+  <script type="module" src="assets/js/transparency.js"></script>
+</head>
+<body data-page="transparencia">
+  <a class="skip-link" href="#contenido">Saltar al contenido principal</a>
+  <div id="demo-banner-root"></div>
+  <div id="site-header"></div>
+
+  <main id="contenido">
+    <section class="page-hero">
+      <div class="container page-hero-inner">
+        <ol class="breadcrumbs" aria-label="Migas de pan">
+          <li><a href="index.html">Inicio</a></li>
+          <li aria-current="page">Transparencia</li>
+        </ol>
+        <div class="page-hero-row">
+          <div>
+            <span class="eyebrow">Libro abierto</span>
+            <h1>Cada aporte, cada entrega, <em>a la vista.</em></h1>
+            <p class="page-lead">Aquí vive el libro público de las campañas: lo que entró, lo que salió y el respaldo de cada entrega. Solo los movimientos verificados suman en los totales.</p>
+          </div>
+          <div class="page-hero-actions">
+            <button class="btn btn-primary" type="button" id="btn-download-csv"><svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg> Descargar CSV</button>
+          </div>
+        </div>
+        <div class="page-hero-note"><svg class="icon" aria-hidden="true"><use href="#i-clock"></use></svg> <span id="t-updated">Actualización en vivo</span></div>
+      </div>
+    </section>
+
+    <div class="container transparency-main">
+      <section class="t-summary" aria-label="Resumen de cifras verificadas">
+        <article class="t-stat is-dark">
+          <div class="t-stat-label"><svg class="icon" aria-hidden="true"><use href="#i-wallet"></use></svg> RECAUDADO VERIFICADO</div>
+          <div class="t-stat-value num" data-stat="raised">$42.160</div>
+          <small>Aportes monetarios confirmados y publicados</small>
+        </article>
+        <article class="t-stat">
+          <div class="t-stat-label"><svg class="icon" aria-hidden="true"><use href="#i-boxes"></use></svg> ENTREGADO CON EVIDENCIA</div>
+          <div class="t-stat-value num" data-stat="delivered">$27.430</div>
+          <small id="t-delivered-note">65% de los fondos recaudados</small>
+        </article>
+        <article class="t-stat">
+          <div class="t-stat-label"><svg class="icon" aria-hidden="true"><use href="#i-clock"></use></svg> SALDO POR EJECUTAR</div>
+          <div class="t-stat-value num" data-stat="balance">$14.730</div>
+          <small>Recaudado menos entregas verificadas</small>
+        </article>
+        <article class="t-stat">
+          <div class="t-stat-label"><svg class="icon" aria-hidden="true"><use href="#i-users"></use></svg> APORTES VERIFICADOS</div>
+          <div class="t-stat-value num" data-stat="contributions">62</div>
+          <small id="t-deliveries-note">21 entregas verificadas en total</small>
+        </article>
+      </section>
+
+      <section class="t-overview" aria-label="Visualizaciones del libro">
+        <article class="panel-card">
+          <div class="panel-card-head">
+            <div>
+              <h2>Cómo avanza cada campaña</h2>
+              <p>Recaudado y entregado con evidencia, en dólares.</p>
+            </div>
+            <svg class="icon icon-inline" aria-hidden="true"><use href="#i-trending-up"></use></svg>
+          </div>
+          <div class="campaign-bars" id="campaign-bars"></div>
+        </article>
+        <article class="panel-card">
+          <div class="panel-card-head">
+            <div>
+              <h2>De dónde viene la ayuda</h2>
+              <p>Distribución del recaudado verificado por campaña.</p>
+            </div>
+            <svg class="icon icon-inline" aria-hidden="true"><use href="#i-heart"></use></svg>
+          </div>
+          <div class="donut-wrap">
+            <div class="donut" id="donut" role="img" aria-label="Distribución del recaudado por campaña">
+              <div class="donut-center"><small>Recaudado</small><strong class="num" id="donut-total">$42.160</strong></div>
+            </div>
+            <div class="donut-legend" id="donut-legend"></div>
+          </div>
+          <div class="saldo-note"><svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg><span>El saldo por ejecutar no es un gasto: es dinero recaudado que aún no tiene una entrega verificada. Las donaciones en especie se cuentan aparte, en unidades.</span></div>
+        </article>
+      </section>
+
+      <section class="panel-card ledger-label" id="libro" aria-labelledby="ledger-title">
+        <div class="panel-card-head">
+          <div>
+            <span class="eyebrow">Movimientos verificados</span>
+            <h2 id="ledger-title">El libro, línea por línea</h2>
+            <p>Ingresos y entregas ordenados por fecha. Abre “Ver evidencia” para revisar el respaldo de cada movimiento.</p>
+          </div>
+        </div>
+
+        <div class="ledger-tools">
+          <div class="segmented" id="ledger-kind" role="group" aria-label="Filtrar movimientos por tipo">
+            <button type="button" data-kind="all" class="is-active" aria-pressed="true">Todo</button>
+            <button type="button" data-kind="in" aria-pressed="false">Ingresos</button>
+            <button type="button" data-kind="out" aria-pressed="false">Entregas</button>
+          </div>
+          <div class="ledger-filters">
+            <label class="select-wrap">
+              <span class="sr-only">Filtrar por campaña</span>
+              <select class="control" id="ledger-campaign"><option value="">Todas las campañas</option></select>
+              <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+            </label>
+            <label class="search-wrap">
+              <span class="sr-only">Buscar movimientos</span>
+              <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
+              <input class="control" id="ledger-search" type="search" placeholder="Buscar donante, insumo, lugar…" autocomplete="off">
+            </label>
+          </div>
+        </div>
+
+        <div class="ledger-table-wrap">
+          <table class="ledger-table">
+            <thead>
+              <tr><th scope="col">Fecha</th><th scope="col">Movimiento</th><th scope="col">Campaña</th><th scope="col">Monto / Insumos</th><th scope="col">Evidencia</th></tr>
+            </thead>
+            <tbody id="ledger-body"></tbody>
+          </table>
+        </div>
+        <div class="ledger-more"><button class="btn btn-secondary btn-sm" type="button" id="ledger-more" hidden>Mostrar más movimientos</button></div>
+        <p class="ledger-foot"><svg class="icon" aria-hidden="true"><use href="#i-shield-check"></use></svg> Este libro público no incluye los aportes ni las entregas que todavía están pendientes de verificación. <span id="ledger-count"></span></p>
+      </section>
+
+      <section class="panel-card donor-wall-section" id="vitrina" aria-labelledby="wall-title">
+        <div class="panel-card-head">
+          <div>
+            <span class="eyebrow">Prueba social</span>
+            <h2 id="wall-title">La vitrina de quienes suman</h2>
+            <p>Nombres o alias compartidos voluntariamente por quienes donaron. Los aportes anónimos aparecen como “Una mano solidaria”.</p>
+          </div>
+          <svg class="icon icon-inline" aria-hidden="true"><use href="#i-users"></use></svg>
+        </div>
+        <div class="donor-wall-grid" id="donor-wall-grid" aria-live="polite"></div>
+        <div class="ledger-more"><button class="btn btn-secondary btn-sm" type="button" id="donor-wall-more" hidden>Ver más personas y colectivos</button></div>
+      </section>
+
+      <aside class="transparency-note" id="nota-demo">
+        <svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg>
+        <div><strong>Transparencia con letra clara.</strong> Esta versión es una demostración con datos ficticios. En el flujo real, cada registro nace como un issue público de GitHub, pasa por validación automática de estructura y solo se suma cuando una persona con permisos de mantenimiento le asigna la etiqueta <strong>verificado</strong>. Así, publicar no es lo mismo que afirmar: primero se revisa la evidencia. <a class="link-arrow" href="https://github.com/nelsonojeda78/cuenta-clara/blob/main/docs/operacion.md" target="_blank" rel="noopener">Leer el procedimiento <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg></a></div>
+      </aside>
+    </div>
+  </main>
+
+  <div id="site-footer"></div>
+  <div id="toast-root" class="toast-root" aria-live="polite"></div>
+  <noscript><p style="padding: 20px; text-align: center;">Activa JavaScript para consultar el libro abierto y descargar los datos.</p></noscript>
+</body>
+</html>

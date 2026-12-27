@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="es-EC">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cuenta Clara · La ayuda se ve. La confianza se queda.</title>
+  <meta name="description" content="Cuenta Clara es una plataforma abierta para seguir, en tiempo real, lo recaudado y lo entregado en campañas de ayuda solidaria en Ecuador.">
+  <meta name="theme-color" content="#052f2b">
+  <meta property="og:title" content="Cuenta Clara · La ayuda se ve">
+  <meta property="og:description" content="Transparencia en tiempo real para las campañas de ayuda solidaria en Ecuador.">
+  <meta property="og:type" content="website">
+  <link rel="icon" type="image/svg+xml" href="assets/img/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..650&family=Manrope:wght@400;500;600;650;700;750;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/styles.css">
+  <script type="module" src="assets/js/home.js"></script>
+</head>
+<body data-page="inicio">
+  <a class="skip-link" href="#contenido">Saltar al contenido principal</a>
+  <div id="demo-banner-root"></div>
+  <div id="site-header"></div>
+
+  <main id="contenido">
+    <section class="hero" aria-labelledby="hero-title">
+      <svg class="hero-contours" viewBox="0 0 1440 720" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <path d="M-60 688 C200 585 240 690 468 603 S760 609 920 523 S1172 469 1508 542"/>
+        <path d="M-60 727 C220 628 270 726 507 648 S805 660 980 565 S1222 520 1508 592"/>
+        <path d="M-70 548 C145 486 245 560 395 500 S661 378 859 397 S1185 372 1469 274"/>
+        <path d="M-75 484 C145 430 225 499 360 435 S628 318 827 333 S1183 292 1469 200"/>
+        <path d="M-90 390 C102 363 200 407 344 334 S647 218 831 229 S1179 172 1469 93"/>
+      </svg>
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <span class="eyebrow">Transparencia solidaria · Ecuador</span>
+          <h1 id="hero-title">
+            <span class="hero-line">La ayuda se ve.</span>
+            <span class="hero-line hero-line-italic"><em>La confianza</em></span>
+            <span class="hero-line hero-line-italic"><em>se queda.</em></span>
+          </h1>
+          <p class="hero-lead">Sigue <strong>dónde nace, cómo viaja y a quién llega</strong> cada aporte. Recaudación, entregas y evidencias públicas para que ayudar sea también confiar.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary btn-lg" href="#campanas">Explorar campañas <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg></a>
+            <a class="btn btn-secondary btn-lg" href="transparencia.html">Ver cuentas claras <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg></a>
+          </div>
+          <ul class="hero-trust" aria-label="Características de la plataforma">
+            <li><svg class="icon" aria-hidden="true"><use href="#i-shield-check"></use></svg> Solo movimientos verificados</li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-clock"></use></svg> Datos abiertos en tiempo real</li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-eye"></use></svg> Evidencia consultable</li>
+          </ul>
+        </div>
+
+        <div class="hero-visual" aria-label="Vista previa del pulso de las campañas">
+          <div class="hero-orbit" aria-hidden="true"></div>
+          <div class="float-card float-verified" aria-hidden="true">
+            <div class="float-icon"><svg class="icon"><use href="#i-clipboard-check"></use></svg></div>
+            <div>
+              <small>Última entrega verificada</small>
+              <strong data-last-delivery>Ruta comunitaria Jipijapa</strong>
+            </div>
+          </div>
+
+          <article class="live-card" aria-label="Pulso general de la ayuda">
+            <div class="live-card-top">
+              <span class="live-card-title"><span class="live-dot" aria-hidden="true"></span> Pulso de la ayuda</span>
+              <span class="chip chip-sun" data-live-label>Vista en vivo</span>
+            </div>
+            <div class="live-card-label">Recaudado en campañas activas</div>
+            <div class="live-amount num" data-stat="raised">$42.160</div>
+            <div class="live-goal">
+              <span>Meta conjunta: <span data-live-goal-total>$70.000</span></span>
+              <strong data-live-goal-pct>60%</strong>
+            </div>
+            <div class="live-progress" role="progressbar" aria-label="Avance de la meta conjunta" aria-valuemin="0" aria-valuemax="100" aria-valuenow="60"><span data-live-progress style="--progress:60%"></span></div>
+            <div class="live-mini-stats">
+              <div>
+                <div class="live-mini-label"><svg class="icon" aria-hidden="true"><use href="#i-check-circle"></use></svg> Entregado con evidencia</div>
+                <div class="live-mini-value num" data-stat="delivered">$27.430</div>
+              </div>
+              <div>
+                <div class="live-mini-label"><svg class="icon" aria-hidden="true"><use href="#i-users"></use></svg> Aportes verificados</div>
+                <div class="live-mini-value num" data-stat="contributions">62</div>
+              </div>
+            </div>
+            <div class="live-latest" id="hero-latest">
+              <span class="avatar tone-1">AL</span>
+              <div class="live-latest-copy"><small>Último aporte verificado</small><strong>Ana Lucía T. aportó $25 · Manabí</strong></div>
+              <span class="live-check" aria-hidden="true"><svg class="icon"><use href="#i-check-circle"></use></svg></span>
+            </div>
+          </article>
+
+          <div class="float-card float-donor" aria-hidden="true">
+            <div class="avatar-stack" data-avatar-stack>
+              <span class="avatar tone-1">AL</span><span class="avatar tone-2">PG</span><span class="avatar tone-3">LB</span><span class="avatar tone-4">VL</span><span class="avatar avatar-stack-more">+46</span>
+            </div>
+            <div><small>Comunidad activa</small><strong>Personas y colectivos</strong></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="stats-band" aria-label="Cifras verificadas de las campañas">
+      <div class="container">
+        <div class="stats-card">
+          <div class="stat-item">
+            <div class="stat-label"><svg class="icon" aria-hidden="true"><use href="#i-wallet"></use></svg> RECAUDADO VERIFICADO</div>
+            <div class="stat-value num" data-stat="raised">$42.160</div>
+            <div class="stat-note">Aportes monetarios confirmados</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-label"><svg class="icon" aria-hidden="true"><use href="#i-boxes"></use></svg> ENTREGADO CON EVIDENCIA</div>
+            <div class="stat-value num" data-stat="delivered">$27.430</div>
+            <div class="stat-note" data-stat-note="delivered">65% de lo recaudado ya se ejecutó</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-label"><svg class="icon" aria-hidden="true"><use href="#i-users"></use></svg> APORTES VERIFICADOS</div>
+            <div class="stat-value num" data-stat="contributions">62</div>
+            <div class="stat-note">Dinero y donaciones en especie</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-label"><svg class="icon" aria-hidden="true"><use href="#i-heart"></use></svg> CAMPAÑAS ACTIVAS</div>
+            <div class="stat-value num" data-stat="activeCampaigns">4</div>
+            <div class="stat-note">En Manabí, Esmeraldas, Guayas y El Oro</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section campaigns-section" id="campanas" aria-labelledby="campaigns-title">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow">Campañas activas</span>
+            <h2 class="section-title" id="campaigns-title">Elige dónde poner <em>tu grano de arena.</em></h2>
+            <p class="section-lead">Cuatro campañas, cuatro territorios, una misma promesa: que cada aporte tenga destino y comprobante.</p>
+          </div>
+          <a class="link-arrow" href="transparencia.html">Ver el libro completo <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg></a>
+        </div>
+        <div class="campaign-filter" id="campaign-filter" role="group" aria-label="Filtrar campañas por provincia"></div>
+        <div class="campaign-grid" id="campaign-grid" aria-live="polite"></div>
+        <p class="campaigns-footnote"><svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg> Prototipo con fines de demostración: las campañas mostradas son ficticias y no recaudan fondos reales.</p>
+      </div>
+    </section>
+
+    <section class="section how-section" id="como-funciona" aria-labelledby="how-title">
+      <div class="container">
+        <div class="section-head section-head-centered">
+          <span class="eyebrow eyebrow-centered">Así de simple</span>
+          <h2 class="section-title" id="how-title">Tu solidaridad, <em>paso a paso.</em></h2>
+          <p class="section-lead">Un recorrido claro para quien dona y para quien rinde cuentas. Sin letra pequeña.</p>
+        </div>
+        <div class="how-grid">
+          <div class="how-grid-line" aria-hidden="true"></div>
+          <article class="step-card">
+            <span class="step-number">01</span>
+            <span class="step-icon" aria-hidden="true"><svg class="icon"><use href="#i-search"></use></svg></span>
+            <h3 class="step-title">Elige una campaña</h3>
+            <p class="step-text">Mira qué se necesita, quién la lidera y cuánto se ha entregado hasta hoy.</p>
+          </article>
+          <article class="step-card">
+            <span class="step-number">02</span>
+            <span class="step-icon" aria-hidden="true"><svg class="icon"><use href="#i-heart"></use></svg></span>
+            <h3 class="step-title">Aporta</h3>
+            <p class="step-text">Dona dinero o suministros por los canales oficiales de la organización aliada.</p>
+          </article>
+          <article class="step-card">
+            <span class="step-number">03</span>
+            <span class="step-icon" aria-hidden="true"><svg class="icon"><use href="#i-clipboard-check"></use></svg></span>
+            <h3 class="step-title">Se registra y verifica</h3>
+            <p class="step-text">Cada aporte recibe un folio. Solo pasa al libro público cuando la organización revisa su respaldo.</p>
+          </article>
+          <article class="step-card is-dark">
+            <span class="step-number">04</span>
+            <span class="step-icon" aria-hidden="true"><svg class="icon"><use href="#i-trending-up"></use></svg></span>
+            <h3 class="step-title">Sigue el destino</h3>
+            <p class="step-text">Consulta compras, entregas y evidencias. La ayuda no se pierde de vista; se vuelve pública.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section trust-section" id="transparencia" aria-labelledby="trust-title">
+      <div class="container trust-grid">
+        <div class="trust-copy">
+          <span class="eyebrow">Cuentas claras</span>
+          <h2 class="section-title" id="trust-title">No basta con pedir confianza. <em>Hay que mostrarla.</em></h2>
+          <p class="trust-lead">Cada movimiento del libro tiene fecha, campaña, responsable y evidencia. Lo que aún no se comprueba no suma en los totales públicos.</p>
+          <ul class="trust-list">
+            <li>
+              <span class="trust-list-icon"><svg class="icon" aria-hidden="true"><use href="#i-shield-check"></use></svg></span>
+              <div><strong>Verificación antes de publicar</strong><p>Una persona revisa el respaldo de cada aporte o entrega antes de sumarlo al libro abierto.</p></div>
+            </li>
+            <li>
+              <span class="trust-list-icon"><svg class="icon" aria-hidden="true"><use href="#i-file-text"></use></svg></span>
+              <div><strong>Evidencias a la vista</strong><p>Facturas, actas y comprobantes resumidos en lenguaje claro, con su referencia y enlace al registro.</p></div>
+            </li>
+            <li>
+              <span class="trust-list-icon"><svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg></span>
+              <div><strong>Datos abiertos y exportables</strong><p>Descarga el libro en CSV o revisa el código fuente. La rendición de cuentas no debería tener candados.</p></div>
+            </li>
+          </ul>
+          <div class="trust-actions">
+            <a class="btn btn-primary" href="transparencia.html">Ver el libro abierto <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg></a>
+            <a class="link-arrow" href="#como-funciona">Conocer el proceso <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg></a>
+          </div>
+        </div>
+
+        <div class="trust-board-wrap" aria-label="Resumen visual del libro de demostración">
+          <div class="ledger-board">
+            <div class="ledger-board-head">
+              <div>
+                <div class="ledger-board-kicker"><span class="live-dot" aria-hidden="true"></span> Libro abierto</div>
+                <h3>Así se mueve la ayuda</h3>
+              </div>
+              <div class="ledger-total"><small>Recaudado</small><strong class="num" data-stat="raised">$42.160</strong></div>
+            </div>
+            <div class="ledger-bar" aria-hidden="true">
+              <span class="bar-delivered" data-bar="delivered" style="width:65%"></span>
+              <span class="bar-balance" data-bar="balance" style="width:35%"></span>
+            </div>
+            <div class="ledger-legend">
+              <span><i class="legend-dot"></i> Entregado con evidencia</span>
+              <span><i class="legend-dot is-muted"></i> Saldo por ejecutar</span>
+            </div>
+            <div class="ledger-rows">
+              <div class="ledger-row">
+                <span class="ledger-row-label"><svg class="icon" aria-hidden="true"><use href="#i-wallet"></use></svg> Recaudado y verificado</span>
+                <strong class="num" data-stat="raised">$42.160</strong>
+              </div>
+              <div class="ledger-row">
+                <span class="ledger-row-label"><svg class="icon" aria-hidden="true"><use href="#i-boxes"></use></svg> Entregado con evidencia</span>
+                <strong class="num" data-stat="delivered">$27.430</strong>
+              </div>
+              <div class="ledger-row is-highlight">
+                <span class="ledger-row-label"><svg class="icon" aria-hidden="true"><use href="#i-clock"></use></svg> Saldo por ejecutar</span>
+                <strong class="num" data-stat="balance">$14.730</strong>
+              </div>
+            </div>
+            <a class="ledger-card-link" href="transparencia.html">Abrir el libro, movimiento por movimiento <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg></a>
+          </div>
+          <div class="ledger-evidence-note" aria-hidden="true">
+            <span class="float-icon"><svg class="icon"><use href="#i-file-text"></use></svg></span>
+            <div><small>Evidencia disponible</small><strong>Comprobante y acta por cada entrega</strong></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section proof-section" id="solidaridad" aria-labelledby="proof-title">
+      <div class="container">
+        <div class="section-head section-head-centered">
+          <span class="eyebrow eyebrow-centered">Prueba social verificada</span>
+          <h2 class="section-title" id="proof-title">La solidaridad <em>tiene nombre.</em></h2>
+          <p class="section-lead">Personas, colectivos y organizaciones que ya aportaron. Con su permiso, su nombre se suma a la vitrina pública; quien prefiere el anonimato también cuenta.</p>
+        </div>
+        <div class="proof-grid" id="proof-grid" aria-live="polite"></div>
+        <div class="proof-more">
+          <a class="btn btn-secondary" href="transparencia.html#vitrina">Ver toda la vitrina solidaria <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg></a>
+        </div>
+      </div>
+    </section>
+
+    <section class="cta-section" aria-labelledby="cta-title">
+      <div class="container">
+        <div class="cta-panel">
+          <div class="cta-copy">
+            <span class="eyebrow">Para organizaciones y colectivos</span>
+            <h2 id="cta-title">¿Tu organización está moviendo ayuda? <em>Que también se vea.</em></h2>
+            <p>Abre tus cuentas, registra cada aporte y entrega, y comparte una vitrina pública que habla por ti. La base ya está lista para que la adaptes a tu campaña real.</p>
+            <div class="cta-actions">
+              <a class="btn btn-accent btn-lg" href="panel.html">Abrir panel de gestión <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg></a>
+              <a class="btn btn-outline-light btn-lg" href="#como-funciona">Ver cómo funciona</a>
+            </div>
+          </div>
+          <div class="cta-art" aria-hidden="true">
+            <div class="cta-receipt">
+              <div class="cta-receipt-top"><span>Comprobante de confianza</span><strong><svg class="icon"><use href="#i-check-circle"></use></svg> Verificado</strong></div>
+              <h3>Tu aporte</h3>
+              <p>No se queda en una historia. Tiene monto, destino y una evidencia que cualquiera puede consultar.</p>
+              <div class="cta-receipt-row"><svg class="icon"><use href="#i-check"></use></svg> Se registra con su respaldo</div>
+              <div class="cta-receipt-row"><svg class="icon"><use href="#i-check"></use></svg> Se suma a la vitrina solidaria</div>
+              <div class="cta-receipt-row"><svg class="icon"><use href="#i-check"></use></svg> Llega al territorio y deja rastro</div>
+              <span class="cta-receipt-stamp"><svg class="icon"><use href="#i-heart"></use></svg> Cuenta Clara</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="site-footer"></div>
+  <div id="toast-root" class="toast-root" aria-live="polite"></div>
+  <noscript><p style="padding: 20px; text-align: center;">Cuenta Clara necesita JavaScript para mostrar las cifras actualizadas y las campañas.</p></noscript>
+</body>
+</html>

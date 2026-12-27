@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="es-EC">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Panel de gestión · Cuenta Clara</title>
+  <meta name="description" content="Panel para registrar donaciones y entregas, controlar inventario y verificar la información pública de Cuenta Clara.">
+  <meta name="theme-color" content="#052f2b">
+  <meta name="robots" content="noindex">
+  <link rel="icon" type="image/svg+xml" href="assets/img/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..650&family=Manrope:wght@400;500;600;650;700;750;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/styles.css">
+  <link rel="stylesheet" href="assets/css/admin.css">
+  <script type="module" src="assets/js/panel.js"></script>
+</head>
+<body class="admin-body">
+  <a class="skip-link" href="#admin-view">Saltar al contenido principal</a>
+  <div id="admin-app">
+    <div class="admin-boot"><span class="live-dot" aria-hidden="true"></span> Preparando el panel de gestión…</div>
+  </div>
+  <input type="file" id="admin-import-input" accept=".json,application/json" hidden>
+  <div id="toast-root" class="toast-root" aria-live="polite"></div>
+  <noscript><p style="padding: 20px; text-align: center;">Activa JavaScript para usar el panel de gestión.</p></noscript>
+</body>
+</html>

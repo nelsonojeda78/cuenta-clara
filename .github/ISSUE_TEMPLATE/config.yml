@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Guía de operación y verificación
+    url: https://github.com/nelsonojeda78/cuenta-clara/blob/main/docs/operacion.md
+    about: Cómo se revisa y etiqueta un registro.
+  - name: Privacidad y consentimiento
+    url: https://github.com/nelsonojeda78/cuenta-clara/blob/main/docs/privacidad.md
+    about: Qué información se puede publicar y cuál no.
+  - name: Reportar una vulnerabilidad (privado)
+    url: https://github.com/nelsonojeda78/cuenta-clara/security/advisories/new
+    about: No publiques datos sensibles en un issue abierto.
