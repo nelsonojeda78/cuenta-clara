@@ -5,6 +5,7 @@ import { initStore, getState, getStatus, subscribe, todayISO } from './store.js'
 import {
   overallStats, campaignStats, movements, donorWall, formatUSD, formatNumber, formatPercent,
   formatDate, getCampaign, summarizeItems, initialsFor
+  , publicState
 } from './data.js';
 
 mountPublicChrome({ active: 'transparencia' });
@@ -334,8 +335,8 @@ function wireEvents() {
 async function boot() {
   wireEvents();
   const state = await initStore();
-  subscribe((nextState, status) => renderAll(nextState, status));
-  renderAll(state, getStatus());
+  subscribe((nextState, status) => renderAll(publicState(nextState), status));
+  renderAll(publicState(state), getStatus());
 }
 
 boot().catch((error) => {

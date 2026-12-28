@@ -5,6 +5,7 @@ import { initStore, getState, getStatus, subscribe } from './store.js';
 import {
   overallStats, campaignStats, donorWall, movements, formatUSD, formatNumber, formatPercent,
   relativeDay, getCampaign, organizationForCampaign, summarizeItems, initialsFor, toneFor
+  , publicState, CAMPAIGN_STATE_LABELS
 } from './data.js';
 
 mountPublicChrome({ active: 'inicio' });
@@ -52,7 +53,7 @@ function campaignArt(campaign, hero = false) {
     : [
         '<div class="campaign-art-top">',
         '  <span class="campaign-art-province">' + icon('map-pin') + escapeHtml(campaign.provincia) + '</span>',
-        '  <span class="campaign-art-kind">' + escapeHtml(campaign.categoria) + '</span>',
+        '  <span class="campaign-art-kind">' + escapeHtml(campaign.categoria + (campaign.estado && campaign.estado !== 'activa' ? ' · ' + (CAMPAIGN_STATE_LABELS[campaign.estado] || campaign.estado) : '')) + '</span>',
         '</div>',
         '<div class="campaign-art-symbol">' + icon(symbol) + '</div>',
         wave
@@ -75,7 +76,7 @@ function renderCampaigns(state) {
   }
   const visible = campaigns.filter((campaign) => activeProvince === 'Todas' || campaign.provincia === activeProvince);
   if (!visible.length) {
-    grid.innerHTML = '<div class="empty-state"><h3>No hay campañas en esta provincia</h3><p>Prueba con otra provincia o vuelve a ver todas las campañas activas.</p></div>';
+    grid.innerHTML = '<div class="empty-state"><h3>No hay campañas en esta provincia</h3><p>Prueba con otra provincia o vuelve a ver todas las campañas publicadas.</p></div>';
     return;
   }
   grid.innerHTML = visible.map((campaign) => {
@@ -254,8 +255,8 @@ document.getElementById('campaign-filter')?.addEventListener('click', (event) =>
 
 async function boot() {
   const state = await initStore();
-  subscribe((nextState, status) => renderAll(nextState, status));
-  renderAll(state, getStatus());
+  subscribe((nextState, status) => renderAll(publicState(nextState), status));
+  renderAll(publicState(state), getStatus());
 }
 
 boot().catch((error) => {

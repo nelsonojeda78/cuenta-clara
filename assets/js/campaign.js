@@ -5,6 +5,7 @@ import { initStore, getState, getStatus, subscribe } from './store.js';
 import {
   campaignStats, movements, inventoryForCampaign, formatUSD, formatNumber, formatPercent, formatDate,
   getCampaign, organizationForCampaign, summarizeItems
+  , publicState, CAMPAIGN_STATE_LABELS
 } from './data.js';
 
 mountPublicChrome({ active: 'campanas' });
@@ -37,8 +38,8 @@ function showNotFound() {
     '  <div class="empty-state">',
     '    <span class="empty-state-icon">' + icon('search') + '</span>',
     '    <h2>No encontramos esa campaña</h2>',
-    '    <p>Puede que el enlace esté incompleto o que la campaña haya cambiado de nombre. Revisa las campañas activas para seguir explorando.</p>',
-    '    <a class="btn btn-primary" href="index.html#campanas">Ver campañas activas ' + icon('arrow-right') + '</a>',
+    '    <p>Puede que el enlace esté incompleto o que la campaña haya cambiado de nombre. Revisa las campañas publicadas para seguir explorando.</p>',
+    '    <a class="btn btn-primary" href="index.html#campanas">Ver campañas publicadas ' + icon('arrow-right') + '</a>',
     '  </div>',
     '</div>'
   ].join('\n');
@@ -81,6 +82,8 @@ function renderCampaign(state, status) {
   const deliveries = allMovements.filter((movement) => movement.direction === 'out');
   const inventory = inventoryForCampaign(state, campaign.id);
   const pct = Math.min(100, stats.goalPct || 0);
+  const statusLabel = CAMPAIGN_STATE_LABELS[campaign.estado] || 'Activa';
+  const statusChipClass = campaign.estado === 'activa' ? 'chip chip-outline' : (campaign.estado === 'finalizada' ? 'chip' : 'chip chip-warm');
   const ledgerUrl = 'transparencia.html?campana=' + encodeURIComponent(campaign.id) + '#libro';
   const centers = campaign.centros || [];
   const demoNotice = state.campaigns.some((item) => item.centros?.some((centro) => centro.nombre.includes('ejemplo')));
@@ -92,7 +95,7 @@ function renderCampaign(state, status) {
     '    <ol class="breadcrumbs" aria-label="Migas de pan"><li><a href="index.html">Inicio</a></li><li><a href="index.html#campanas">Campañas</a></li><li aria-current="page">' + escapeHtml(campaign.provincia) + '</li></ol>',
     '    <div class="campaign-hero-grid">',
     '      <div class="campaign-hero-copy">',
-    '        <div class="campaign-hero-chip-row"><span class="chip">' + icon('map-pin') + escapeHtml(campaign.provincia) + '</span><span class="chip chip-sun">' + escapeHtml(campaign.categoria) + '</span><span class="chip chip-outline"><span class="pill-dot" aria-hidden="true"></span> Campaña activa</span></div>',
+    '        <div class="campaign-hero-chip-row"><span class="chip">' + icon('map-pin') + escapeHtml(campaign.provincia) + '</span><span class="chip chip-sun">' + escapeHtml(campaign.categoria) + '</span><span class="' + statusChipClass + '"><span class="pill-dot" aria-hidden="true"></span> ' + escapeHtml(statusLabel) + '</span></div>',
     '        <h1 id="campaign-title">' + escapeHtml(campaign.titulo) + '</h1>',
     '        <p class="campaign-summary-lead">' + escapeHtml(campaign.resumen) + '</p>',
     '        <div class="campaign-hero-meta"><span>' + icon('users') + 'Lidera ' + escapeHtml(org?.nombre || 'Organización aliada') + '</span><span>' + icon('map-pin') + escapeHtml(campaign.zona) + '</span><span>' + icon('clock') + 'Inicio ' + escapeHtml(formatDate(campaign.inicio)) + '</span></div>',
@@ -140,6 +143,7 @@ function renderCampaign(state, status) {
     '      <section class="help-card" id="como-ayudar" aria-labelledby="help-title">',
     '        <h2 id="help-title">Cómo sumarte</h2>',
     '        <p>Puntos de acopio y lo que esta campaña necesita. En producción, aquí se muestran los canales oficiales confirmados por la organización.</p>',
+    (campaign.estado !== 'activa' ? '<div class="help-demo-warning">' + icon('info') + '<span>Esta campaña está ' + escapeHtml(statusLabel.toLocaleLowerCase('es')) + '. Ya no recibe nuevos registros; su historial sigue visible para rendir cuentas.</span></div>' : ''),
     centers.map((centro) => '<div class="help-center"><strong>' + icon('map-pin') + escapeHtml(centro.nombre) + '</strong><p>' + escapeHtml(centro.horario) + '</p><p>' + escapeHtml(centro.recibe) + '</p></div>').join('\n'),
     (demoNotice ? '<div class="help-demo-warning">' + icon('alert') + '<span>No envíes dinero ni donaciones a estos centros: son datos de ejemplo de un prototipo sin recaudación real.</span></div>' : ''),
     '        <div class="help-needs"><h3>Inventario disponible verificado</h3>',
@@ -210,8 +214,8 @@ async function boot() {
     return;
   }
   const state = await initStore();
-  subscribe((nextState, status) => renderCampaign(nextState, status));
-  renderCampaign(state, getStatus());
+  subscribe((nextState, status) => renderCampaign(publicState(nextState), status));
+  renderCampaign(publicState(state), getStatus());
 }
 
 boot().catch((error) => {

@@ -3,14 +3,22 @@ import { brandMark } from './layout.js';
 import { icon, iconSprite, escapeHtml, openDialog, confirmDialog, toast, downloadFile, copyText } from './ui.js';
 import {
   initStore, getState, getStatus, subscribe, addMoneyDonation, addInKindDonation, addMoneyDelivery,
-  addInKindDelivery, verifyRecord, resetDemo, exportBackup, importBackup, todayISO, refreshLive
+  addInKindDelivery, verifyRecord, resetDemo, exportBackup, importBackup, todayISO, refreshLive,
+  saveCampaign, deleteCampaign, saveOrganization, moderateRecord, updateRecord, RECORD_COLLECTIONS
 } from './store.js';
 import {
   overallStats, campaignStats, movements, donorWall, inventoryForCampaign, pendingItems, formatUSD,
   formatNumber, formatPercent, formatDate, relativeDay, getCampaign, organizationForCampaign,
-  donorDisplayName, summarizeItems, initialsFor, toneFor, isVerified, byDateDesc, itemMeta
+  donorDisplayName, summarizeItems, initialsFor, toneFor, isVerified, byDateDesc, itemMeta,
+  reviewStatusOf, rejectedItems, CAMPAIGN_STATE_LABELS
 } from './data.js';
 import { buildIssueDraft } from './github.js';
+import {
+  initAuth, getCurrentUser, subscribeAuth, logout, ROLE_META, listUsers, getUserById, getActorLabel,
+  createUser, updateUser, resetAuthDemo, canCreateCampaign, canEditCampaign, canModerateCampaign,
+  canModerateRecord, canVerifyRecord, canEditRecord, canCreateRecord, canManageTeam,
+  canManageOrganizations, isAdmin, isGlobalModerator, scopeStateForUser
+} from './auth.js';
 
 const appRoot = document.getElementById('admin-app');
 const ITEM_UNITS = ['unidades', 'botellas', 'kits', 'kg', 'litros', 'paquetes', 'sobres', 'raciones', 'cajas'];
@@ -20,12 +28,14 @@ const ROUTES = [
   { id: 'entregas', label: 'Entregas', icon: 'boxes', kicker: 'Salidas', title: 'Entregas' },
   { id: 'inventario', label: 'Inventario', icon: 'package', kicker: 'Existencias', title: 'Inventario' },
   { id: 'campanas', label: 'Campañas', icon: 'clipboard-check', kicker: 'Campañas', title: 'Campañas' },
+  { id: 'equipo', label: 'Equipo y organizaciones', icon: 'users', kicker: 'Accesos', title: 'Equipo y organizaciones' },
   { id: 'ajustes', label: 'Ajustes', icon: 'settings', kicker: 'Configuración', title: 'Ajustes' }
 ];
 const ROUTE_META = Object.fromEntries(ROUTES.map((route) => [route.id, route]));
 
 let state = null;
 let status = {};
+let currentUser = null;
 let donationTab = 'money';
 let deliveryTab = 'all';
 let donationQuery = '';
@@ -40,10 +50,11 @@ function esc(value) { return escapeHtml(value); }
 
 function initShell() {
   if (!document.querySelector('.icon-sprite')) document.body.insertAdjacentHTML('afterbegin', iconSprite());
-  const modePill = CONFIG.demoMode ? 'Entorno de demostración' : 'Lectura desde GitHub';
-  const modeTitle = CONFIG.demoMode ? 'Datos de ejemplo' : 'Libro conectado';
+  if (!currentUser) return;
+  const modePill = CONFIG.demoMode ? 'v0.2 · autenticación local' : 'Lectura desde GitHub';
+  const modeTitle = CONFIG.demoMode ? 'Datos y sesión locales' : 'Libro conectado';
   const modeText = CONFIG.demoMode
-    ? 'Los cambios viven solo en este navegador. No se envían a ningún servidor.'
+    ? 'Cuentas, contraseñas y cambios viven solo en este navegador. No se envían a servidores.'
     : 'Los registros verificados se leen del repositorio público de GitHub.';
   appRoot.innerHTML = [
     '<div class="admin-shell">',
@@ -54,7 +65,7 @@ function initShell() {
     '    </div>',
     '    <p class="admin-nav-label">Espacio de trabajo</p>',
     '    <nav class="admin-nav" aria-label="Secciones del panel">',
-    ROUTES.map((route) => '<a class="admin-nav-link" href="#' + route.id + '" data-nav="' + route.id + '">' + icon(route.icon) + '<span>' + route.label + '</span><span class="admin-nav-badge" data-badge="' + route.id + '" hidden></span></a>').join('\n'),
+    navRoutes().map((route) => '<a class="admin-nav-link" href="#' + route.id + '" data-nav="' + route.id + '">' + icon(route.icon) + '<span>' + route.label + '</span><span class="admin-nav-badge" data-badge="' + route.id + '" hidden></span></a>').join('\n'),
     '    </nav>',
     '    <p class="admin-nav-label admin-nav-label-secondary">Portal público</p>',
     '    <nav class="admin-nav admin-nav-secondary" aria-label="Enlaces al sitio público">',
@@ -63,7 +74,7 @@ function initShell() {
     '    </nav>',
     '    <div class="admin-sidebar-bottom">',
     '      <div class="admin-mode-card"><span class="admin-mode-icon">' + icon(CONFIG.demoMode ? 'info' : 'shield-check') + '</span><span class="admin-mode-label">' + modePill + '</span><strong>' + modeTitle + '</strong><p>' + modeText + '</p><a href="transparencia.html">Ver portal público ' + icon('arrow-right') + '</a></div>',
-    '      <div class="admin-user"><span class="avatar tone-2" aria-hidden="true">EC</span><div><strong>Equipo de campaña</strong><small>' + (CONFIG.demoMode ? 'Sesión local · demo' : 'Mantenedores de GitHub') + '</small></div></div>',
+    '      <div class="admin-user" id="admin-user"></div>',
     '    </div>',
     '  </aside>',
     '  <div class="admin-scrim" id="admin-scrim" aria-hidden="true"></div>',
@@ -71,7 +82,7 @@ function initShell() {
     '    <header class="admin-topbar">',
     '      <button type="button" class="admin-menu-btn" data-action="toggle-menu" aria-controls="admin-sidebar" aria-expanded="false" aria-label="Abrir menú de navegación">' + icon('menu') + '</button>',
     '      <div class="admin-topbar-copy"><span class="admin-top-kicker" id="admin-top-kicker">Vista general</span><h1 id="admin-top-title">Resumen</h1></div>',
-    '      <div class="admin-topbar-right"><span class="admin-source-pill" id="admin-source-pill"><span class="live-dot" aria-hidden="true"></span>' + (CONFIG.demoMode ? 'Modo demo · local' : 'GitHub · verificado') + '</span><a class="admin-topbar-link" href="transparencia.html" target="_blank" rel="noopener"><span>Ver libro público</span>' + icon('arrow-up-right') + '</a></div>',
+    '      <div class="admin-topbar-right"><span class="admin-source-pill" id="admin-source-pill"><span class="live-dot" aria-hidden="true"></span>' + (CONFIG.demoMode ? 'v0.2 · sesión local' : 'GitHub · verificado') + '</span><a class="admin-topbar-link" href="transparencia.html" target="_blank" rel="noopener"><span>Ver libro público</span>' + icon('arrow-up-right') + '</a></div>',
     '    </header>',
     '    <main class="admin-content" id="admin-view" tabindex="-1"></main>',
     '  </div>',
@@ -84,6 +95,28 @@ function initShell() {
 
 function setText(selector, value) {
   document.querySelectorAll(selector).forEach((node) => { node.textContent = value; });
+}
+
+function navRoutes() {
+  return ROUTES.filter((route) => route.id !== 'equipo' || isAdmin(currentUser));
+}
+
+function updateShellUser() {
+  const root = document.getElementById('admin-user');
+  if (!root || !currentUser) return;
+  const org = getState()?.organizations?.find((entry) => entry.id === currentUser.organizationId);
+  const scope = currentUser.role === 'admin'
+    ? 'Todas las organizaciones'
+    : (currentUser.role === 'moderator' && !currentUser.organizationId ? 'Moderación global' : (org?.nombre || 'Sin organización'));
+  root.innerHTML = [
+    '<span class="avatar tone-2" aria-hidden="true">' + esc(initialsFor(currentUser.name)) + '</span>',
+    '<div class="admin-user-copy"><strong>' + esc(currentUser.name) + '</strong><small>' + esc((ROLE_META[currentUser.role]?.label || 'Usuario') + ' · ' + scope) + '</small></div>',
+    '<button type="button" class="admin-logout" data-action="logout" aria-label="Cerrar sesión" title="Cerrar sesión">' + icon('log-out') + '</button>'
+  ].join('');
+  const greeting = document.getElementById('admin-top-kicker');
+  if (greeting && currentUser.role !== 'admin') {
+    // El kicker lo actualiza la navegación; se conserva el contexto de la ruta.
+  }
 }
 
 function getRouteFromHash() {
@@ -134,6 +167,7 @@ function renderRoute(options = {}) {
     entregas: renderDeliveriesView,
     inventario: renderInventoryView,
     campanas: renderCampaignsView,
+    equipo: renderTeamView,
     ajustes: renderSettingsView
   };
   view.innerHTML = (renderers[route] || renderDashboard)(state);
@@ -152,6 +186,31 @@ function pageIntro(kicker, titleHtml, lead, actionsHtml = '') {
 
 function recordBadge(verified) {
   return '<span class="status-badge ' + (verified ? 'status-verified' : 'status-pending') + '">' + icon(verified ? 'check-circle' : 'clock') + (verified ? 'Verificado' : 'Por verificar') + '</span>';
+}
+
+function reviewBadge(record) {
+  const status = reviewStatusOf(record);
+  const map = {
+    verificado: { cls: 'status-verified', icon: 'check-circle', label: 'Verificado' },
+    rechazado: { cls: 'status-rejected', icon: 'alert', label: 'Con observaciones' },
+    pendiente: { cls: 'status-pending', icon: 'clock', label: 'Por verificar' }
+  };
+  const meta = map[status] || map.pendiente;
+  return '<span class="status-badge ' + meta.cls + '">' + icon(meta.icon) + meta.label + '</span>';
+}
+
+function canCreateAnyRecord() {
+  return Boolean(currentUser && state && state.campaigns.some((campaign) => canCreateRecord(currentUser, campaign)));
+}
+
+function canModerateAnyRecord() {
+  return Boolean(currentUser && state && state.campaigns.some((campaign) => canModerateCampaign(currentUser, campaign)));
+}
+
+function recordActionLabel(record) {
+  const campaign = getCampaign(state?.campaigns || [], record.campaignId);
+  if (canModerateRecord(currentUser, record, campaign) && !record.verified) return 'Revisar';
+  return 'Ver';
 }
 
 function campaignOptions(selected = '') {
@@ -223,6 +282,8 @@ function activityDescriptor(movement) {
 function renderDashboard(currentState) {
   const stats = overallStats(currentState);
   const pending = pendingItems(currentState);
+  const rejected = rejectedItems(currentState);
+  const canRecord = canCreateAnyRecord();
   const totalGoal = currentState.campaigns.reduce((sum, campaign) => sum + (Number(campaign.metaUsd) || 0), 0);
   const pendingMarkup = pending.length
     ? '<div class="admin-pending-list">' + pending.slice(0, 5).map((item) => {
@@ -231,7 +292,7 @@ function renderDashboard(currentState) {
           '<div class="admin-pending-row">',
           '  <span class="admin-pending-glyph">' + icon(descriptor.glyph) + '</span>',
           '  <div class="admin-pending-copy"><strong>' + esc(descriptor.title) + '</strong><small>' + esc(descriptor.meta) + '</small></div>',
-          '  <button type="button" class="admin-row-link" data-action="review-record" data-collection="' + descriptor.collection + '" data-record-id="' + esc(descriptor.id) + '">Revisar</button>',
+          '  <button type="button" class="admin-row-link" data-action="review-record" data-collection="' + descriptor.collection + '" data-record-id="' + esc(descriptor.id) + '">' + (canModerateAnyRecord() ? 'Revisar' : 'Ver') + '</button>',
           '</div>'
         ].join('\n');
       }).join('\n') + (pending.length > 5 ? '<p class="admin-pending-more">Y ' + (pending.length - 5) + ' registros más por revisar.</p>' : '') + '</div>'
@@ -267,9 +328,10 @@ function renderDashboard(currentState) {
     pageIntro(
       'Vista general',
       'La ayuda, <em>de un vistazo.</em>',
-      'Registra aportes y entregas, revisa evidencias y decide qué pasa al libro público. Lo pendiente no suma en los totales públicos.',
-      '<button type="button" class="btn btn-primary" data-action="new-donation" data-kind="money">' + icon('plus') + 'Registrar donación</button><button type="button" class="btn btn-secondary" data-action="new-delivery">' + icon('plus') + 'Registrar entrega</button>'
+      canRecord ? 'Registra aportes y entregas, revisa evidencias y decide qué pasa al libro público. Lo pendiente no suma en los totales públicos.' : 'Consulta los movimientos de tu organización y revisa la evidencia antes de publicar. Lo pendiente no suma en los totales públicos.',
+      canRecord ? '<button type="button" class="btn btn-primary" data-action="new-donation" data-kind="money">' + icon('plus') + 'Registrar donación</button><button type="button" class="btn btn-secondary" data-action="new-delivery">' + icon('plus') + 'Registrar entrega</button>' : ''
     ),
+    rejected.length ? '<div class="admin-alert-box">' + icon('alert') + '<p><strong>Tienes ' + rejected.length + ' registro' + (rejected.length === 1 ? '' : 's') + ' con observaciones de moderación.</strong> Abre cada registro para leer el motivo, corrígelo y reenvíalo.</p></div>' : '',
     '<div class="admin-kpis">',
     '  <article class="admin-kpi admin-kpi-primary"><div class="admin-kpi-head"><span>Recaudado verificado</span><span class="admin-kpi-glyph">' + icon('wallet') + '</span></div><div class="admin-kpi-value num">' + formatUSD(stats.raised) + '</div><div class="admin-kpi-foot"><span>' + formatPercent(totalGoal > 0 ? stats.raised / totalGoal * 100 : 0, 0) + ' de la meta conjunta</span><span class="admin-kpi-pill">' + formatNumber(stats.contributions) + ' aportes</span></div></article>',
     '  <article class="admin-kpi"><div class="admin-kpi-head"><span>Entregado con evidencia</span><span class="admin-kpi-glyph">' + icon('check-circle') + '</span></div><div class="admin-kpi-value num">' + formatUSD(stats.delivered) + '</div><div class="admin-kpi-foot"><span>' + formatPercent(stats.executionPct, 0) + ' de lo recaudado</span><span class="admin-kpi-subnote">' + formatNumber(stats.deliveryCount) + ' entregas</span></div></article>',
@@ -296,7 +358,7 @@ function renderDashboard(currentState) {
     '    <div class="admin-rotation-list">' + rotationMarkup + '</div>',
     '  </section>',
     '</div>',
-    '<p class="admin-footnote">' + icon('shield-check') + ' Los totales públicos se calculan solo con registros verificados. Tienes ' + pending.length + ' pendientes de revisión.</p>'
+    '<p class="admin-footnote">' + icon('shield-check') + ' Los totales públicos se calculan solo con registros verificados. Hay ' + pending.length + ' pendientes de revisión y ' + rejected.length + ' con observaciones.</p>'
   ].join('\n');
 }
 
@@ -340,8 +402,8 @@ function donationsTableMarkup(currentState) {
         '  <td><span class="admin-campaign-cell">' + esc(campaignTitle(record.campaignId)) + '</span></td>',
         '  <td class="admin-cell-date">' + esc(formatDate(record.date)) + '</td>',
         '  <td>' + detail + '</td>',
-        '  <td>' + recordBadge(record.verified) + '</td>',
-        '  <td class="admin-cell-action"><button type="button" class="admin-row-link" data-action="review-record" data-collection="' + collection + '" data-record-id="' + esc(record.id) + '">' + (record.verified ? 'Ver' : 'Revisar') + '</button></td>',
+        '  <td>' + reviewBadge(record) + '</td>',
+        '  <td class="admin-cell-action"><button type="button" class="admin-row-link" data-action="review-record" data-collection="' + collection + '" data-record-id="' + esc(record.id) + '">' + recordActionLabel(record) + '</button></td>',
         '</tr>'
       ].join('\n');
     }).join('\n');
@@ -361,7 +423,9 @@ function refreshDonationsTable() {
 function renderDonationsView(currentState) {
   const moneyCount = currentState.moneyDonations.length;
   const kindCount = currentState.inKindDonations.length;
-  const pendingDonations = currentState.moneyDonations.filter((record) => !isVerified(record)).length + currentState.inKindDonations.filter((record) => !isVerified(record)).length;
+  const pendingDonations = currentState.moneyDonations.filter((record) => reviewStatusOf(record) === 'pendiente').length + currentState.inKindDonations.filter((record) => reviewStatusOf(record) === 'pendiente').length;
+  const rejectedDonations = currentState.moneyDonations.filter((record) => reviewStatusOf(record) === 'rechazado').length + currentState.inKindDonations.filter((record) => reviewStatusOf(record) === 'rechazado').length;
+  const canRecord = canCreateAnyRecord();
   const overall = overallStats(currentState);
   const verifiedKind = currentState.inKindDonations.filter(isVerified).length;
   return [
@@ -369,12 +433,12 @@ function renderDonationsView(currentState) {
       'Ingresos',
       'Cada aporte empieza <em>con un registro.</em>',
       'Registra donaciones de dinero o en especie. Entran como pendientes: solo cuando verificas su respaldo pasan a la vitrina y a los totales públicos.',
-      '<button type="button" class="btn btn-primary" data-action="new-donation">' + icon('plus') + 'Registrar donación</button>'
+      canRecord ? '<button type="button" class="btn btn-primary" data-action="new-donation">' + icon('plus') + 'Registrar donación</button>' : ''
     ),
     '<div class="admin-mini-metrics">',
     miniMetric('Recaudado verificado', formatUSD(overall.raised), formatPercent(overall.executionPct, 0) + ' ya entregado'),
     miniMetric('Donaciones en especie', formatNumber(verifiedKind), 'Verificadas y en inventario'),
-    miniMetric('Aportes por verificar', formatNumber(pendingDonations), 'No suman al libro público'),
+    miniMetric('Aportes por verificar', formatNumber(pendingDonations), rejectedDonations ? rejectedDonations + ' con observaciones' : 'No suman al libro público'),
     '</div>',
     '<section class="admin-card admin-table-card">',
     '  <div class="admin-table-tools">',
@@ -435,8 +499,8 @@ function deliveriesTableMarkup(currentState) {
         '  <td><span class="admin-campaign-cell">' + esc(campaignTitle(record.campaignId)) + '</span></td>',
         '  <td>' + detail + '</td>',
         '  <td><div class="admin-evidence-cell"><strong>' + esc(record.evidence?.ref || 'Evidencia') + '</strong><small>' + esc(record.evidence?.tipo || 'Respaldo declarado') + '</small></div></td>',
-        '  <td>' + recordBadge(record.verified) + '</td>',
-        '  <td class="admin-cell-action"><button type="button" class="admin-row-link" data-action="review-record" data-collection="' + collection + '" data-record-id="' + esc(record.id) + '">' + (record.verified ? 'Ver' : 'Revisar') + '</button></td>',
+        '  <td>' + reviewBadge(record) + '</td>',
+        '  <td class="admin-cell-action"><button type="button" class="admin-row-link" data-action="review-record" data-collection="' + collection + '" data-record-id="' + esc(record.id) + '">' + recordActionLabel(record) + '</button></td>',
         '</tr>'
       ].join('\n');
     }).join('\n');
@@ -456,19 +520,21 @@ function refreshDeliveriesTable() {
 function renderDeliveriesView(currentState) {
   const allRows = allDeliveryRows(currentState);
   const verifiedMoney = currentState.moneyDeliveries.filter(isVerified);
-  const pendingDeliveries = allRows.filter((row) => !isVerified(row.record)).length;
-  const verifiedCount = allRows.length - pendingDeliveries;
+  const pendingDeliveries = allRows.filter((row) => reviewStatusOf(row.record) === 'pendiente').length;
+  const rejectedDeliveries = allRows.filter((row) => reviewStatusOf(row.record) === 'rechazado').length;
+  const verifiedCount = allRows.filter((row) => isVerified(row.record)).length;
+  const canRecord = canCreateAnyRecord();
   return [
     pageIntro(
       'Salidas',
       'Que cada entrega <em>deje rastro.</em>',
       'Registra compras, salidas de dinero y entregas en especie. Cada movimiento necesita destino y una referencia de evidencia antes de publicarse.',
-      '<button type="button" class="btn btn-primary" data-action="new-delivery">' + icon('plus') + 'Registrar entrega</button>'
+      canRecord ? '<button type="button" class="btn btn-primary" data-action="new-delivery">' + icon('plus') + 'Registrar entrega</button>' : ''
     ),
     '<div class="admin-mini-metrics">',
     miniMetric('Entregas verificadas', formatNumber(verifiedCount), 'De dinero y de insumos'),
     miniMetric('Ejecutado en dinero', formatUSD(verifiedMoney.reduce((sum, record) => sum + (Number(record.amount) || 0), 0)), 'Con evidencia revisada'),
-    miniMetric('Entregas por verificar', formatNumber(pendingDeliveries), 'Aún no suman al libro'),
+    miniMetric('Entregas por verificar', formatNumber(pendingDeliveries), rejectedDeliveries ? rejectedDeliveries + ' con observaciones' : 'Aún no suman al libro'),
     '</div>',
     '<section class="admin-card admin-table-card">',
     '  <div class="admin-table-tools">',
@@ -509,7 +575,7 @@ function renderInventoryView(currentState) {
     ].join('\n')).join('\n') : '<div class="admin-empty-mini"><span class="admin-empty-icon">' + icon('package') + '</span><div><strong>Sin insumos contados</strong><p>Cuando registres y verifiques una donación en especie, aparecerá aquí.</p></div></div>';
     return [
       '<section class="admin-card admin-inv-card">',
-      '  <div class="admin-card-head"><div><span class="admin-kicker">' + esc(campaign.provincia) + '</span><h3>' + esc(campaign.titulo) + '</h3><p>' + esc(org?.nombre || 'Organización aliada') + '</p></div><a class="admin-card-link" href="campana.html?id=' + encodeURIComponent(campaign.id) + '" target="_blank" rel="noopener">Ver campaña ' + icon('arrow-up-right') + '</a></div>',
+      '  <div class="admin-card-head"><div><span class="admin-kicker">' + esc(campaign.provincia) + ' · ' + esc(CAMPAIGN_STATE_LABELS[campaign.estado] || 'Activa') + '</span><h3>' + esc(campaign.titulo) + '</h3><p>' + esc(org?.nombre || 'Organización aliada') + '</p></div>' + (campaign.estado === 'borrador' ? '<span class="status-badge status-pending">' + icon('pencil') + 'Borrador privado</span>' : '<a class="admin-card-link" href="campana.html?id=' + encodeURIComponent(campaign.id) + '" target="_blank" rel="noopener">Ver campaña ' + icon('arrow-up-right') + '</a>') + '</div>',
       '  <div class="admin-inventory-list">' + rows + '</div>',
       '</section>'
     ].join('\n');
@@ -520,10 +586,10 @@ function renderInventoryView(currentState) {
       'Existencias',
       'Lo que entra se cuenta. <em>Lo que sale, también.</em>',
       'El inventario se calcula automáticamente con las donaciones y entregas en especie verificadas. Una salida no puede superar lo que hay disponible.',
-      '<button type="button" class="btn btn-secondary" data-action="new-donation" data-kind="kind">' + icon('plus') + 'Registrar entrada</button><button type="button" class="btn btn-primary" data-action="new-delivery" data-kind="kind">' + icon('plus') + 'Registrar salida</button>'
+      canCreateAnyRecord() ? '<button type="button" class="btn btn-secondary" data-action="new-donation" data-kind="kind">' + icon('plus') + 'Registrar entrada</button><button type="button" class="btn btn-primary" data-action="new-delivery" data-kind="kind">' + icon('plus') + 'Registrar salida</button>' : ''
     ),
     '<div class="admin-mini-metrics">',
-    miniMetric('Insumos monitoreados', formatNumber(totalItems), 'En las cuatro campañas'),
+    miniMetric('Insumos monitoreados', formatNumber(totalItems), 'En ' + inventories.length + ' campañas'),
     miniMetric('Campañas con inventario', formatNumber(inventories.filter((entry) => entry.items.length > 0).length), 'Con al menos un insumo'),
     miniMetric('Bajo disponibilidad', formatNumber(lowItems), 'Menos del 25 % de lo recibido'),
     '</div>',
@@ -534,13 +600,24 @@ function renderInventoryView(currentState) {
 
 /* ---------- Campañas ---------- */
 
+function campaignStateBadge(estado) {
+  const map = { borrador: 'status-neutral', activa: 'status-verified', pausada: 'status-pending', finalizada: 'status-neutral' };
+  const glyph = { borrador: 'pencil', activa: 'circle-check-big', pausada: 'clock', finalizada: 'check' };
+  return '<span class="status-badge ' + (map[estado] || 'status-neutral') + '">' + icon(glyph[estado] || 'flag') + (CAMPAIGN_STATE_LABELS[estado] || estado) + '</span>';
+}
+
 function renderCampaignsView(currentState) {
-  const cards = currentState.campaigns.map((campaign) => {
+  const canCreate = canCreateCampaign(currentUser);
+  const counts = { borrador: 0, activa: 0, pausada: 0, finalizada: 0 };
+  currentState.campaigns.forEach((campaign) => { counts[campaign.estado] = (counts[campaign.estado] || 0) + 1; });
+  const cards = currentState.campaigns.length ? currentState.campaigns.map((campaign) => {
     const stats = campaignStats(currentState, campaign.id);
     const org = organizationForCampaign(currentState, campaign);
     const pct = Math.min(100, stats.goalPct || 0);
+    const isDraft = campaign.estado === 'borrador';
+    const canEdit = canEditCampaign(currentUser, campaign);
     return [
-      '<article class="admin-campaign-card">',
+      '<article class="admin-campaign-card" data-campaign-id="' + esc(campaign.id) + '">',
       '  <div class="admin-campaign-cover tema-' + esc(campaign.tema) + '">',
       '    <span class="chip"><span class="pill-dot" aria-hidden="true"></span> ' + esc(campaign.provincia) + '</span>',
       '    <span class="admin-campaign-cover-symbol" aria-hidden="true">' + icon(symbolForTheme(campaign.tema)) + '</span>',
@@ -550,23 +627,30 @@ function renderCampaignsView(currentState) {
       '    <div class="admin-campaign-org"><span class="campaign-org-dot">' + esc(org?.initials || '') + '</span>' + esc(org?.nombre || 'Organización aliada') + '</div>',
       '    <h3>' + esc(campaign.titulo) + '</h3>',
       '    <p class="admin-campaign-summary">' + esc(campaign.resumen) + '</p>',
+      '    <div class="admin-campaign-state-row">' + campaignStateBadge(campaign.estado) + '<span class="admin-campaign-id">/' + esc(campaign.id) + '</span>' + (isDraft ? '<span class="admin-campaign-draft-note">No visible en el portal</span>' : '') + '</div>',
       '    <div class="admin-campaign-progress-head"><span><b class="num">' + formatUSD(stats.raised) + '</b> de ' + formatUSD(stats.metaUsd) + '</span><span>' + Math.round(pct) + '% de la meta</span></div>',
       '    <div class="admin-progress" role="progressbar" aria-label="Avance de ' + esc(campaign.titulo) + '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(pct) + '"><span style="width:' + pct.toFixed(1) + '%"></span></div>',
       '    <div class="admin-campaign-stats"><div><small>Entregado</small><strong class="num">' + formatUSD(stats.delivered) + '</strong></div><div><small>Aportes</small><strong class="num">' + formatNumber(stats.contributions) + '</strong></div><div><small>Saldo</small><strong class="num">' + formatUSD(stats.balance) + '</strong></div></div>',
-      '    <div class="admin-campaign-actions"><a class="btn btn-primary btn-sm" href="campana.html?id=' + encodeURIComponent(campaign.id) + '" target="_blank" rel="noopener">Ver página pública ' + icon('arrow-up-right') + '</a><button type="button" class="btn btn-quiet btn-sm" data-action="copy-campaign-link" data-campaign-id="' + esc(campaign.id) + '">' + icon('copy') + 'Copiar enlace</button></div>',
+      '    <div class="admin-campaign-actions">' + (canEdit ? '<button type="button" class="btn btn-primary btn-sm" data-action="edit-campaign" data-campaign-id="' + esc(campaign.id) + '">' + icon('pencil') + 'Editar campaña</button>' : '') + (!isDraft ? '<a class="btn btn-secondary btn-sm" href="campana.html?id=' + encodeURIComponent(campaign.id) + '" target="_blank" rel="noopener">Ver página pública ' + icon('arrow-up-right') + '</a><button type="button" class="btn btn-quiet btn-sm" data-action="copy-campaign-link" data-campaign-id="' + esc(campaign.id) + '">' + icon('copy') + 'Copiar enlace</button>' : '') + '</div>',
       '  </div>',
       '</article>'
     ].join('\n');
-  }).join('\n');
+  }).join('\n') : '<div class="empty-state admin-empty-wide"><span class="empty-state-icon">' + icon('clipboard-check') + '</span><h3>Aún no hay campañas en tu ámbito</h3><p>Crea la primera campaña como borrador, termina de armarla y publícala cuando esté lista.</p>' + (canCreate ? '<button type="button" class="btn btn-primary" data-action="new-campaign">' + icon('plus') + 'Crear campaña</button>' : '') + '</div>';
+
   return [
     pageIntro(
       'Campañas',
-      'Cuatro territorios. <em>Una misma promesa.</em>',
-      'Revisa el avance de cada campaña y comparte su página pública. La meta, el recaudado y lo entregado se calculan con los registros verificados.',
-      '<a class="btn btn-secondary" href="index.html#campanas" target="_blank" rel="noopener">' + icon('arrow-up-right') + 'Ver portal público</a>'
+      'Tus campañas, <em>bajo control.</em>',
+      'Crea, edita y publica las campañas de tu organización desde el panel. Lo que guardas como borrador no aparece en el portal ni suma en las cifras públicas.',
+      (canCreate ? '<button type="button" class="btn btn-primary" data-action="new-campaign">' + icon('plus') + 'Nueva campaña</button>' : '') + '<a class="btn btn-secondary" href="index.html#campanas" target="_blank" rel="noopener">' + icon('arrow-up-right') + 'Ver portal público</a>'
     ),
+    '<div class="admin-mini-metrics">',
+    miniMetric('Campañas en tu ámbito', formatNumber(currentState.campaigns.length), currentState.organizations.length === 1 ? currentState.organizations[0].nombre : 'Todas las organizaciones'),
+    miniMetric('Publicadas y activas', formatNumber(counts.activa || 0), (counts.pausada || 0) + ' pausadas · ' + (counts.finalizada || 0) + ' finalizadas'),
+    miniMetric('Borradores privados', formatNumber(counts.borrador || 0), 'No visibles en el portal público'),
+    '</div>',
     '<div class="admin-campaign-grid">' + cards + '</div>',
-    '<div class="admin-note">' + icon('info') + '<div><strong>Configuración de esta versión.</strong> Las campañas, metas y organizaciones son datos base de la demostración. Para operar con campañas reales, reemplaza la configuración en <code>assets/js/seed.js</code> y sigue la guía de <a href="' + docsUrl('docs/operacion.md') + '" target="_blank" rel="noopener">operación</a>.</div></div>'
+    '<div class="admin-note">' + icon('info') + '<div><strong>Cómo funciona la publicación.</strong> Un borrador solo lo ve tu equipo. Al cambiar su estado a <em>Activa</em>, la campaña aparece en el portal y admite nuevos registros. <em>Pausada</em> y <em>Finalizada</em> siguen visibles para rendir cuentas, pero no aceptan movimientos nuevos. Todo cambio queda identificado con quién lo hizo.</div></div>'
   ].join('\n');
 }
 
@@ -582,12 +666,13 @@ function formatMoment(iso) {
 function renderSettingsView(currentState) {
   const stats = overallStats(currentState);
   const verifiedMovements = movements(currentState, { verifiedOnly: true }).length;
+  const admin = isAdmin(currentUser);
   let sourceContent;
   if (CONFIG.demoMode) {
     sourceContent = [
       '<div class="admin-info-box">' + icon('info') + '<p><strong>Estás en una demostración.</strong> Los datos base son ficticios. Cada donación o entrega que registres queda guardada en el almacenamiento local de este navegador y se sincroniza con las pestañas abiertas del portal público. No se envía nada a un servidor.</p></div>',
       '<ul class="admin-check-list"><li>' + icon('check') + 'Los cambios no se comparten entre dispositivos.</li><li>' + icon('check') + 'Un registro nuevo nace pendiente y solo suma al público tras verificarlo.</li><li>' + icon('check') + 'Puedes exportar o importar un respaldo JSON en cualquier momento.</li></ul>',
-      '<div class="admin-settings-actions"><button type="button" class="btn btn-primary" data-action="export-backup">' + icon('download') + 'Exportar respaldo JSON</button><button type="button" class="btn btn-secondary" data-action="import-backup">' + icon('upload') + 'Importar respaldo</button><button type="button" class="btn btn-quiet admin-danger-link" data-action="reset-demo">' + icon('trash') + 'Restablecer demo</button></div>'
+      admin ? ('<div class="admin-settings-actions"><button type="button" class="btn btn-primary" data-action="export-backup">' + icon('download') + 'Exportar respaldo JSON</button><button type="button" class="btn btn-secondary" data-action="import-backup">' + icon('upload') + 'Importar respaldo</button><button type="button" class="btn btn-quiet admin-danger-link" data-action="reset-demo">' + icon('trash') + 'Restablecer demo</button></div>') : '<p class="admin-small-link">El respaldo y el restablecimiento están reservados a la administración.</p>',
     ].join('\n');
   } else {
     const warning = status.error ? '<div class="admin-alert-box">' + icon('alert') + '<p>' + esc(status.error) + '</p></div>' : status.warning ? '<div class="admin-alert-box">' + icon('alert') + '<p>' + esc(status.warning) + '</p></div>' : '';
@@ -642,7 +727,7 @@ function renderSettingsView(currentState) {
   ].join('\n');
 }
 
-/* ---------- Detalle y verificación de registros ---------- */
+/* ---------- Detalle, auditoría y moderación de registros ---------- */
 
 function findRecord(collection, id) {
   return state?.[collection]?.find((record) => record.id === id) || null;
@@ -652,41 +737,59 @@ function recordIsDonation(collection) {
   return collection === 'moneyDonations' || collection === 'inKindDonations';
 }
 
+const AUDIT_LABELS = {
+  created: 'Registro creado',
+  edited: 'Registro editado',
+  resubmitted: 'Corrección reenviada',
+  verified: 'Verificado y publicado',
+  rejected: 'Devuelto con observaciones',
+  verification_withdrawn: 'Verificación retirada'
+};
+
+function auditActionLabel(action) {
+  return AUDIT_LABELS[action] || action;
+}
+
 function openRecordDetail(collection, id) {
-  if (!state) return;
+  if (!state || !currentUser) return;
   const record = findRecord(collection, id);
   if (!record) {
     toast('No se encontró el registro. Actualiza la página.', 'error');
     return;
   }
   const donation = recordIsDonation(collection);
-  const verified = isVerified(record);
+  const reviewStatus = reviewStatusOf(record);
+  const verified = reviewStatus === 'verificado';
+  const rejected = reviewStatus === 'rechazado';
   const campaign = getCampaign(state.campaigns, record.campaignId);
-  const title = collection === 'moneyDonations'
-    ? 'Donación monetaria'
-    : collection === 'inKindDonations'
-      ? 'Donación en especie'
-      : record.title;
+  const title = collection === 'moneyDonations' ? 'Donación monetaria' : collection === 'inKindDonations' ? 'Donación en especie' : record.title;
   const evidence = record.evidence || {
     ref: record.reference || 'Registro de demostración',
     tipo: verified ? 'Aporte verificado' : 'Evidencia por confirmar',
     resumen: verified ? 'Aporte conciliado por el equipo de la campaña.' : 'Revisa el respaldo antes de verificar este registro.'
   };
+  const canModerate = canModerateRecord(currentUser, record, campaign);
+  const isOwn = record.createdBy === currentUser.id;
+  const canEdit = canEditRecord(currentUser, record, campaign);
+  const canVerifyNow = reviewStatus === 'pendiente' && canVerifyRecord(currentUser, record, campaign);
+  const canRejectNow = reviewStatus === 'pendiente' && canModerate && !isOwn;
+  const canWithdraw = verified && canModerate;
 
   const parts = [];
-  parts.push('<div class="evidence-hero ' + (verified ? 'is-verified' : 'is-pending') + '">');
-  parts.push('  ' + recordBadge(verified));
-  parts.push('  <p>' + (verified ? 'Este registro ya está publicado y suma en los totales públicos.' : 'Este registro está guardado, pero aún no se publica ni suma en los totales públicos.') + '</p>');
+  parts.push('<div class="evidence-hero ' + (verified ? 'is-verified' : rejected ? 'is-rejected' : 'is-pending') + '">');
+  parts.push('  ' + reviewBadge(record));
+  parts.push('  <p>' + (verified ? 'Este registro está verificado, publicado y suma en los totales públicos.' : rejected ? 'Moderación devolvió este registro con observaciones. No se publica hasta que se corrija y se verifique de nuevo.' : 'Este registro está guardado, pero aún no se publica ni suma en los totales públicos.') + '</p>');
   parts.push('</div>');
-  parts.push('<dl class="evidence-grid">');
-  if (donation) {
-    parts.push('  <div><dt>Donante público</dt><dd>' + esc(donorDisplayName(record)) + (record.anonymous ? ' <span class="admin-anon-note">(identidad reservada)</span>' : '') + '</dd></div>');
+
+  if (rejected && record.rejectionReason) {
+    parts.push('<div class="review-reason">' + icon('alert') + '<div><strong>Observación de moderación</strong><p>' + esc(record.rejectionReason) + '</p><small>' + esc(getActorLabel(record.rejectedBy) + ' · ' + formatMoment(record.rejectedAt)) + '</small></div></div>');
   }
+
+  parts.push('<dl class="evidence-grid">');
+  if (donation) parts.push('  <div><dt>Donante público</dt><dd>' + esc(donorDisplayName(record)) + (record.anonymous ? ' <span class="admin-anon-note">(identidad reservada)</span>' : '') + '</dd></div>');
   parts.push('  <div><dt>Campaña</dt><dd>' + esc(campaign?.titulo || record.campaignId) + '</dd></div>');
   parts.push('  <div><dt>Fecha</dt><dd>' + esc(formatDate(record.date)) + '</dd></div>');
-  if (collection === 'moneyDonations' || collection === 'moneyDeliveries') {
-    parts.push('  <div><dt>Monto</dt><dd class="num">' + formatUSD(record.amount || 0) + '</dd></div>');
-  }
+  if (collection === 'moneyDonations' || collection === 'moneyDeliveries') parts.push('  <div><dt>Monto</dt><dd class="num">' + formatUSD(record.amount || 0) + '</dd></div>');
   if (record.method) parts.push('  <div><dt>Método</dt><dd>' + esc(record.method) + '</dd></div>');
   if (record.items?.length) parts.push('  <div class="evidence-wide"><dt>Insumos</dt><dd>' + record.items.map((item) => esc(formatNumber(item.qty) + ' ' + item.unit + ' · ' + item.name)).join('<br>') + '</dd></div>');
   if (record.destination) parts.push('  <div class="evidence-wide"><dt>Destino</dt><dd>' + esc(record.destination) + '</dd></div>');
@@ -697,28 +800,98 @@ function openRecordDetail(collection, id) {
   parts.push('  <div class="evidence-wide"><dt>Resumen de la evidencia</dt><dd>' + esc(evidence.resumen || 'Sin detalle adicional.') + '</dd></div>');
   if (record.nota) parts.push('  <div class="evidence-wide"><dt>Nota interna</dt><dd>' + esc(record.nota) + '</dd></div>');
   if (donation) parts.push('  <div class="evidence-wide"><dt>Consentimiento de nombre público</dt><dd>' + (record.anonymous ? 'La persona pidió que su identidad no aparezca. Se mostrará como “Una mano solidaria”.' : 'El nombre o alias se mostrará en la vitrina solidaria.') + '</dd></div>');
+  parts.push('  <div><dt>Registrado por</dt><dd>' + esc(getActorLabel(record.createdBy)) + '</dd></div>');
+  parts.push('  <div><dt>Fecha de registro</dt><dd>' + esc(formatMoment(record.createdAt)) + '</dd></div>');
+  if (record.verifiedBy) parts.push('  <div><dt>Verificado por</dt><dd>' + esc(getActorLabel(record.verifiedBy)) + '</dd></div>');
+  if (record.verifiedAt) parts.push('  <div><dt>Fecha de verificación</dt><dd>' + esc(formatMoment(record.verifiedAt)) + '</dd></div>');
   parts.push('</dl>');
-  if (record.issueUrl) parts.push('<a class="btn btn-secondary btn-full" href="' + esc(record.issueUrl) + '" target="_blank" rel="noopener">' + icon('external-link') + 'Abrir registro original en GitHub</a>');
-  if (!verified) parts.push('<div class="info-callout admin-verify-callout">' + icon('shield-check') + '<p><strong>¿Ya revisaste la evidencia?</strong> Al verificar, este registro se vuelve público de inmediato, alimenta el libro abierto y la vitrina solidaria.</p></div>');
 
-  const footer = verified
-    ? '<button type="button" class="btn btn-primary" data-dialog-close>Cerrar</button>'
-    : '<button type="button" class="btn btn-quiet" data-dialog-close>Ahora no</button><button type="button" class="btn btn-primary" data-confirm-verify>' + icon('check') + 'Verificar y publicar</button>';
+  if (record.issueUrl) parts.push('<a class="btn btn-secondary btn-full" href="' + esc(record.issueUrl) + '" target="_blank" rel="noopener">' + icon('external-link') + 'Abrir registro original en GitHub</a>');
+  if (isOwn && canModerate && reviewStatus === 'pendiente') parts.push('<div class="info-callout admin-verify-callout">' + icon('shield-check') + '<p><strong>Separación de funciones.</strong> Tú creaste este registro, así que no puedes verificarlo. Pide a otra persona del equipo de moderación que revise la evidencia y lo publique.</p></div>');
+  if (!canModerate && reviewStatus === 'pendiente' && currentUser.role === 'editor') parts.push('<div class="info-callout admin-verify-callout">' + icon('info') + '<p>Tu registro quedó en la bandeja de moderación. Cuando otra persona lo verifique, aparecerá en el libro público.</p></div>');
+
+  const audit = Array.isArray(record.audit) ? record.audit.slice().reverse() : [];
+  if (audit.length) {
+    parts.push('<div class="audit-block"><h3>Bitácora de auditoría</h3><ol class="audit-list">' + audit.map((entry) => '<li><span class="audit-dot"></span><div><strong>' + esc(auditActionLabel(entry.action)) + '</strong><small>' + esc(getActorLabel(entry.by) + ' · ' + formatMoment(entry.at)) + '</small>' + (entry.detail ? '<p>' + esc(entry.detail) + '</p>' : '') + '</div></li>').join('') + '</ol></div>');
+  }
+
+  const footer = [];
+  if (canEdit) footer.push('<button type="button" class="btn btn-secondary" data-edit-record>' + icon('pencil') + (rejected ? 'Corregir y reenviar' : 'Editar registro') + '</button>');
+  if (canRejectNow) footer.push('<button type="button" class="btn btn-quiet admin-danger-link" data-moderate-reject>' + icon('alert') + 'Devolver con observaciones</button>');
+  if (canWithdraw) footer.push('<button type="button" class="btn btn-quiet admin-danger-link" data-moderate-withdraw>' + icon('alert') + 'Retirar del libro público</button>');
+  footer.push('<button type="button" class="btn ' + (canVerifyNow ? 'btn-quiet' : 'btn-primary') + '" data-dialog-close>' + (canVerifyNow ? 'Ahora no' : 'Cerrar') + '</button>');
+  if (canVerifyNow) footer.push('<button type="button" class="btn btn-primary" data-confirm-verify>' + icon('check') + 'Verificar y publicar</button>');
 
   openDialog({
     title,
-    description: 'Revisa el detalle antes de decidir si este registro pasa al libro público.',
+    description: 'Revisa el detalle, la evidencia y la bitácora antes de decidir.',
     size: 'md',
     content: parts.join('\n'),
-    footer,
+    footer: footer.join(''),
     onReady(dialogEl) {
       dialogEl.querySelector('[data-confirm-verify]')?.addEventListener('click', () => {
         try {
-          verifyRecord(collection, id);
+          moderateRecord(collection, id, 'verify');
           dialogEl.close();
           toast('Registro verificado. Ya forma parte del libro público.', 'success');
         } catch (error) {
           toast(error.message || 'No se pudo verificar el registro.', 'error');
+        }
+      });
+      dialogEl.querySelector('[data-moderate-reject]')?.addEventListener('click', () => {
+        dialogEl.close();
+        openModerationReasonDialog(collection, id, record.verified ? 'withdraw' : 'reject');
+      });
+      dialogEl.querySelector('[data-moderate-withdraw]')?.addEventListener('click', () => {
+        dialogEl.close();
+        openModerationReasonDialog(collection, id, 'withdraw');
+      });
+      dialogEl.querySelector('[data-edit-record]')?.addEventListener('click', () => {
+        dialogEl.close();
+        openRecordEdit(collection, id);
+      });
+    }
+  });
+}
+
+function openRecordEdit(collection, id) {
+  const record = findRecord(collection, id);
+  if (!record) { toast('No se encontró el registro.', 'error'); return; }
+  const campaign = getCampaign(state.campaigns, record.campaignId);
+  if (!canEditRecord(currentUser, record, campaign)) { toast('No puedes editar este registro en su estado actual.', 'error'); return; }
+  if (collection === 'moneyDonations') openDonationForm('money', { collection, id });
+  else if (collection === 'inKindDonations') openDonationForm('kind', { collection, id });
+  else if (collection === 'moneyDeliveries') openDeliveryForm('money', { collection, id });
+  else openDeliveryForm('kind', { collection, id });
+}
+
+function openModerationReasonDialog(collection, id, mode) {
+  const record = findRecord(collection, id);
+  if (!record) return;
+  const withdraw = mode === 'withdraw';
+  const content = [
+    '<form id="moderation-reason-form" class="admin-form" novalidate>',
+    '<p class="confirm-message">' + (withdraw ? 'Al retirar la verificación, el registro dejará de aparecer en el libro público y en los totales hasta que se corrija y se verifique otra vez.' : 'El registro quedará oculto con la etiqueta “Con observaciones”. La persona editora podrá leer el motivo, corregirlo y reenviarlo.') + '</p>',
+    '<label class="form-field"><span class="form-label">Motivo de la decisión</span><textarea class="control" name="reason" required minlength="5" maxlength="300" rows="3" placeholder="Explica qué falta, qué no coincide o qué debe corregirse."></textarea><small class="form-hint">Se guardará en la bitácora de auditoría del registro.</small></label>',
+    '<div class="form-error" role="alert" hidden></div>',
+    '</form>'
+  ].join('\n');
+  const footer = '<button type="button" class="btn btn-quiet" data-dialog-close>Cancelar</button><button type="submit" form="moderation-reason-form" class="btn btn-danger">' + icon('alert') + (withdraw ? 'Retirar verificación' : 'Devolver con observaciones') + '</button>';
+  openDialog({
+    title: withdraw ? 'Retirar del libro público' : 'Devolver con observaciones',
+    size: 'sm', content, footer,
+    onReady(dialogEl) {
+      const form = dialogEl.querySelector('#moderation-reason-form');
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        setFormError(form, '');
+        if (!form.checkValidity()) { form.reportValidity(); return; }
+        try {
+          moderateRecord(collection, id, 'reject', form.querySelector('[name="reason"]').value);
+          dialogEl.close();
+          toast(withdraw ? 'Se retiró la verificación del registro.' : 'Registro devuelto con observaciones.', 'success');
+        } catch (error) {
+          setFormError(form, error.message || 'No se pudo aplicar la decisión.');
         }
       });
     }
@@ -757,10 +930,10 @@ function itemRowMarkup(item = {}) {
   ].join('\n');
 }
 
-function itemsBuilderMarkup(heading, hint) {
+function itemsBuilderMarkup(heading, hint, items = null) {
   return [
     '<div class="admin-items-head"><h3>' + esc(heading) + '</h3><button type="button" class="btn btn-secondary btn-sm" data-action="add-item-row">' + icon('plus') + 'Agregar insumo</button></div>',
-    '<div class="admin-item-rows" data-item-rows>' + itemRowMarkup() + '</div>',
+    '<div class="admin-item-rows" data-item-rows>' + (Array.isArray(items) && items.length ? items.map((item) => itemRowMarkup(item)).join('\n') : itemRowMarkup()) + '</div>',
     '<p class="form-hint">' + esc(hint) + '</p>'
   ].join('\n');
 }
@@ -838,46 +1011,77 @@ function openIssueDraft(draft) {
   anchor.remove();
 }
 
-function openDonationForm(preferredType = 'money') {
-  if (!state) return;
-  const initialType = preferredType === 'kind' ? 'kind' : 'money';
+function recordCampaignOptions(selectedId = '', includeId = null) {
+  const list = state.campaigns.filter((campaign) => campaign.estado === 'activa' || (includeId && campaign.id === includeId));
+  return list.map((campaign) => {
+    const suffix = campaign.estado === 'activa' ? '' : ' (' + (CAMPAIGN_STATE_LABELS[campaign.estado] || campaign.estado) + ')';
+    return '<option value="' + esc(campaign.id) + '"' + (campaign.id === selectedId ? ' selected' : '') + '>' + esc(campaign.titulo + suffix) + '</option>';
+  }).join('');
+}
+
+function openDonationForm(preferredType = 'money', editing = null) {
+  if (!state || !currentUser) return;
+  const existing = editing ? findRecord(editing.collection, editing.id) : null;
+  if (editing && !existing) { toast('No se encontró la donación a editar.', 'error'); return; }
+  if (existing) {
+    const existingCampaign = getCampaign(state.campaigns, existing.campaignId);
+    if (!canEditRecord(currentUser, existing, existingCampaign)) {
+      toast(existing.verified ? 'Un registro verificado no se edita directamente. Pide a moderación que retire la verificación.' : 'No tienes permiso para editar esta donación.', 'error');
+      return;
+    }
+  } else if (!canCreateAnyRecord()) {
+    toast('No tienes permiso para registrar donaciones en este momento.', 'error');
+    return;
+  }
+  const initialType = existing ? (editing.collection === 'inKindDonations' ? 'kind' : 'money') : (preferredType === 'kind' ? 'kind' : 'money');
   const today = todayISO();
-  const methodOptions = ['Transferencia', 'Tarjeta', 'Efectivo', 'Otro'].map((method) => '<option value="' + method + '">' + method + '</option>').join('');
+  const eligible = state.campaigns.filter((campaign) => canCreateRecord(currentUser, campaign) || (existing && existing.campaignId === campaign.id));
+  const selectedCampaign = existing?.campaignId || eligible.find((campaign) => campaign.estado === 'activa')?.id || eligible[0]?.id || state.campaigns.find((campaign) => campaign.estado === 'activa')?.id || state.campaigns[0]?.id || '';
+  const recordDate = existing?.date || today;
+  const donorValue = existing && !existing.anonymous ? existing.donor : '';
+  const messageValue = existing?.message || '';
+  const methodValue = existing?.method || 'Transferencia';
+  const amountFieldValue = existing?.amount !== undefined ? String(existing.amount) : '';
+  const originValue = existing?.origin || '';
+  const anonymousChecked = Boolean(existing?.anonymous);
+  const lockedAttr = existing ? ' disabled' : '';
+  const methodOptions = ['Transferencia', 'Tarjeta', 'Efectivo', 'Otro'].map((method) => '<option value="' + method + '"' + (method === methodValue ? ' selected' : '') + '>' + method + '</option>').join('');
+  const typeHint = existing ? 'El tipo de donación no se cambia al editar un registro.' : '¿Qué tipo de aporte vas a registrar?';
   const content = [
     '<form id="donation-form" class="admin-form" novalidate>',
     itemSuggestionsMarkup(),
     '<div class="form-type-row"><div class="segmented form-type-toggle" id="donation-form-type" role="group" aria-label="Tipo de donación">',
-    '  <button type="button" data-form-type="money" class="' + (initialType === 'money' ? 'is-active' : '') + '" aria-pressed="' + (initialType === 'money') + '">' + icon('banknote') + 'Dinero</button>',
-    '  <button type="button" data-form-type="kind" class="' + (initialType === 'kind' ? 'is-active' : '') + '" aria-pressed="' + (initialType === 'kind') + '">' + icon('package') + 'En especie</button>',
-    '</div><span class="form-type-hint">¿Qué tipo de aporte vas a registrar?</span></div>',
+    '  <button type="button" data-form-type="money" class="' + (initialType === 'money' ? 'is-active' : '') + '" aria-pressed="' + (initialType === 'money') + '"' + lockedAttr + '>' + icon('banknote') + 'Dinero</button>',
+    '  <button type="button" data-form-type="kind" class="' + (initialType === 'kind' ? 'is-active' : '') + '" aria-pressed="' + (initialType === 'kind') + '"' + lockedAttr + '>' + icon('package') + 'En especie</button>',
+    '</div><span class="form-type-hint">' + typeHint + '</span></div>',
     '<div class="form-grid two">',
-    fieldMarkup('Campaña', selectWrapMarkup('campaign', campaignOptions(state.campaigns[0]?.id || ''), 'required')),
-    fieldMarkup('Fecha', '<input class="control" type="date" name="date" required value="' + today + '" max="' + today + '">'),
+    fieldMarkup('Campaña', selectWrapMarkup('campaign', recordCampaignOptions(selectedCampaign, existing?.campaignId), 'required')),
+    fieldMarkup('Fecha', '<input class="control" type="date" name="date" required value="' + esc(recordDate) + '" max="' + today + '">'),
     '</div>',
     '<div class="form-grid two">',
-    '  <label class="form-field" data-donor-field><span class="form-label">Nombre o alias público</span><input class="control" id="donation-donor" name="donor" maxlength="80" placeholder="Ej. Vecinos de Manta" autocomplete="off"><small class="form-hint">Solo se mostrará si no eliges anonimato.</small></label>',
-    '  <div class="form-field"><span class="form-label">Privacidad pública</span><label class="form-check"><input type="checkbox" id="donation-anonymous" name="anonymous"><span><strong>Publicar como anónima</strong><small>No mostraremos el nombre en la vitrina.</small></span></label></div>',
+    '  <label class="form-field" data-donor-field><span class="form-label">Nombre o alias público</span><input class="control" id="donation-donor" name="donor" maxlength="80" placeholder="Ej. Vecinos de Manta" autocomplete="off" value="' + esc(donorValue) + '"><small class="form-hint">Solo se mostrará si no eliges anonimato.</small></label>',
+    '  <div class="form-field"><span class="form-label">Privacidad pública</span><label class="form-check"><input type="checkbox" id="donation-anonymous" name="anonymous"' + (anonymousChecked ? ' checked' : '') + '><span><strong>Publicar como anónima</strong><small>No mostraremos el nombre en la vitrina.</small></span></label></div>',
     '</div>',
     '<div class="form-grid two" data-form-group="money">',
-    fieldMarkup('Monto recibido (USD)', '<div class="input-money"><span>$</span><input class="control" type="number" name="amount" min="0.01" step="0.01" inputmode="decimal" placeholder="0,00" required></div>'),
+    fieldMarkup('Monto recibido (USD)', '<div class="input-money"><span>$</span><input class="control" type="number" name="amount" min="0.01" step="0.01" inputmode="decimal" placeholder="0,00" required value="' + esc(amountFieldValue) + '"></div>'),
     fieldMarkup('Método de recepción', selectWrapMarkup('method', methodOptions)),
     '</div>',
-    '<label class="form-field" data-form-group="kind"><span class="form-label">Procedencia <em>Opcional</em></span><input class="control" name="origin" maxlength="80" placeholder="Ciudad o sector de origen"><small class="form-hint">Aparecerá como contexto de la donación en especie.</small></label>',
-    '<div data-form-group="kind" class="form-items-group">' + itemsBuilderMarkup('Insumos recibidos', 'Indica el nombre, la cantidad y la unidad de cada insumo. Ejemplo: Agua (1 L), 120, botellas.') + '</div>',
-    '<label class="form-field"><span class="form-label">Mensaje público <em>Opcional</em></span><textarea class="control" name="message" maxlength="240" rows="2" placeholder="Una frase breve que acompañe tu aporte (máx. 240 caracteres)."></textarea><small class="form-hint">Solo se publica si no marcas la donación como anónima.</small></label>',
+    '<label class="form-field" data-form-group="kind"><span class="form-label">Procedencia <em>Opcional</em></span><input class="control" name="origin" maxlength="80" placeholder="Ciudad o sector de origen" value="' + esc(originValue) + '"><small class="form-hint">Aparecerá como contexto de la donación en especie.</small></label>',
+    '<div data-form-group="kind" class="form-items-group">' + itemsBuilderMarkup('Insumos recibidos', 'Indica el nombre, la cantidad y la unidad de cada insumo. Ejemplo: Agua (1 L), 120, botellas.', existing?.items || null) + '</div>',
+    '<label class="form-field"><span class="form-label">Mensaje público <em>Opcional</em></span><textarea class="control" name="message" maxlength="240" rows="2" placeholder="Una frase breve que acompañe tu aporte (máx. 240 caracteres).">' + esc(messageValue) + '</textarea><small class="form-hint">Solo se publica si no marcas la donación como anónima.</small></label>',
     '<div class="form-error" role="alert" hidden></div>',
-    '<p class="form-note">' + icon('shield-check') + '<span>' + (CONFIG.demoMode ? 'Se guarda como pendiente de verificación. En esta demo, la evidencia se declara en la conversación de revisión.' : 'Se abrirá un issue en GitHub para revisión. No incluyas datos sensibles: el issue será público.') + '</span></p>',
+    '<p class="form-note">' + icon('shield-check') + '<span>' + (existing ? 'Al guardar, la corrección vuelve a la bandeja de moderación y reemplaza los datos anteriores.' : 'Se guarda como pendiente de verificación. Otra persona del equipo deberá revisarla antes de publicarla.') + '</span></p>',
     '</form>'
   ].join('\n');
 
   const footer = [
     '<button type="button" class="btn btn-quiet" data-dialog-close>Cancelar</button>',
-    '<button type="submit" form="donation-form" class="btn btn-primary">' + icon(CONFIG.demoMode ? 'plus' : 'external-link') + (CONFIG.demoMode ? 'Guardar donación' : 'Abrir borrador en GitHub') + '</button>'
+    '<button type="submit" form="donation-form" class="btn btn-primary">' + icon(existing ? 'check' : 'plus') + (existing ? 'Guardar corrección' : (CONFIG.demoMode ? 'Guardar donación' : 'Abrir borrador en GitHub')) + '</button>'
   ].join('');
 
   openDialog({
-    title: 'Registrar donación',
-    description: CONFIG.demoMode ? 'El registro entra como pendiente. Luego podrás revisarlo y verificarlo.' : 'Completa los datos. Se abrirá GitHub con el borrador del issue para que lo revises y publiques.',
+    title: existing ? 'Editar donación' : 'Registrar donación',
+    description: existing ? 'Corrige los datos. Al guardar, el registro vuelve a moderación y queda fuera del libro público hasta ser verificado otra vez.' : (CONFIG.demoMode ? 'El registro entra como pendiente. Otra persona del equipo deberá verificarlo para publicarlo.' : 'Completa los datos. Se abrirá GitHub con el borrador del issue para que lo revises y publiques.'),
     size: 'lg',
     content,
     footer,
@@ -910,10 +1114,18 @@ function openDonationForm(preferredType = 'money') {
             const amount = Number(form.querySelector('[name="amount"]').value);
             const method = form.querySelector('[name="method"]').value;
             if (CONFIG.demoMode) {
+              const payload = { campaignId, date, anonymous: isAnonymous, donor, amount, method, message };
               donationTab = 'money';
-              addMoneyDonation({ campaignId, date, anonymous: isAnonymous, donor, amount, method, message });
-              dialogEl.close();
-              toast('Donación registrada como pendiente de verificación.', 'success');
+              donationLimit = 10;
+              if (existing) {
+                updateRecord(editing.collection, editing.id, payload);
+                dialogEl.close();
+                toast('Donación actualizada y reenviada a moderación.', 'success');
+              } else {
+                addMoneyDonation(payload);
+                dialogEl.close();
+                toast('Donación registrada como pendiente de verificación.', 'success');
+              }
             } else {
               const record = { esquema: 'cuenta-clara/v1', tipo: 'donacion_monetaria', campana: campaignId, fecha: date, anonimo: isAnonymous, monto: amount, metodo: method.toLowerCase(), mensaje: message, evidencia: 'Aporte declarado por la organización y conciliado con su comprobante.' };
               if (!isAnonymous) record.donante = donor;
@@ -927,10 +1139,18 @@ function openDonationForm(preferredType = 'money') {
             const origin = form.querySelector('[name="origin"]').value.trim();
             const items = readItemsFromForm(form);
             if (CONFIG.demoMode) {
+              const payload = { campaignId, date, anonymous: isAnonymous, donor, origin, message, items };
               donationTab = 'kind';
-              addInKindDonation({ campaignId, date, anonymous: isAnonymous, donor, origin, message, items });
-              dialogEl.close();
-              toast('Donación en especie registrada como pendiente de verificación.', 'success');
+              donationLimit = 10;
+              if (existing) {
+                updateRecord(editing.collection, editing.id, payload);
+                dialogEl.close();
+                toast('Donación actualizada y reenviada a moderación.', 'success');
+              } else {
+                addInKindDonation(payload);
+                dialogEl.close();
+                toast('Donación en especie registrada como pendiente de verificación.', 'success');
+              }
             } else {
               const record = { esquema: 'cuenta-clara/v1', tipo: 'donacion_especie', campana: campaignId, fecha: date, anonimo: isAnonymous, origen: origin, mensaje: message, items: items.map((item) => ({ nombre: item.name, cantidad: item.qty, unidad: item.unit })) };
               if (!isAnonymous) record.donante = donor;
@@ -949,45 +1169,68 @@ function openDonationForm(preferredType = 'money') {
   });
 }
 
-function openDeliveryForm(preferredType = 'money') {
-  if (!state) return;
-  const initialType = preferredType === 'kind' ? 'kind' : 'money';
+function openDeliveryForm(preferredType = 'money', editing = null) {
+  if (!state || !currentUser) return;
+  const existing = editing ? findRecord(editing.collection, editing.id) : null;
+  if (editing && !existing) { toast('No se encontró la entrega a editar.', 'error'); return; }
+  if (existing) {
+    const existingCampaign = getCampaign(state.campaigns, existing.campaignId);
+    if (!canEditRecord(currentUser, existing, existingCampaign)) {
+      toast(existing.verified ? 'Un registro verificado no se edita directamente. Pide a moderación que retire la verificación.' : 'No tienes permiso para editar esta entrega.', 'error');
+      return;
+    }
+  } else if (!canCreateAnyRecord()) {
+    toast('No tienes permiso para registrar entregas en este momento.', 'error');
+    return;
+  }
+  const initialType = existing ? (editing.collection === 'inKindDeliveries' ? 'kind' : 'money') : (preferredType === 'kind' ? 'kind' : 'money');
   const today = todayISO();
+  const eligible = state.campaigns.filter((campaign) => canCreateRecord(currentUser, campaign) || (existing && existing.campaignId === campaign.id));
+  const selectedCampaign = existing?.campaignId || eligible.find((campaign) => campaign.estado === 'activa')?.id || eligible[0]?.id || state.campaigns.find((campaign) => campaign.estado === 'activa')?.id || state.campaigns[0]?.id || '';
+  const recordDate = existing?.date || today;
+  const titleValue = existing?.title || '';
+  const destinationValue = existing?.destination || '';
+  const descriptionValue = existing?.description || '';
+  const evidenceValue = existing?.evidence?.resumen || '';
+  const referenceValue = existing?.evidence?.ref || '';
+  const amountFieldValue = existing?.amount !== undefined ? String(existing.amount) : '';
+  const lockedAttr = existing ? ' disabled' : '';
+  const typeHint = existing ? 'El tipo de entrega no se cambia al editar un registro.' : 'Registra una salida de dinero o de insumos.';
   const content = [
     '<form id="delivery-form" class="admin-form" novalidate>',
     itemSuggestionsMarkup(),
     '<div class="form-type-row"><div class="segmented form-type-toggle" id="delivery-form-type" role="group" aria-label="Tipo de entrega">',
-    '  <button type="button" data-form-type="money" class="' + (initialType === 'money' ? 'is-active' : '') + '" aria-pressed="' + (initialType === 'money') + '">' + icon('banknote') + 'Dinero</button>',
-    '  <button type="button" data-form-type="kind" class="' + (initialType === 'kind' ? 'is-active' : '') + '" aria-pressed="' + (initialType === 'kind') + '">' + icon('package') + 'En especie</button>',
-    '</div><span class="form-type-hint">Registra una salida de dinero o de insumos.</span></div>',
+    '  <button type="button" data-form-type="money" class="' + (initialType === 'money' ? 'is-active' : '') + '" aria-pressed="' + (initialType === 'money') + '"' + lockedAttr + '>' + icon('banknote') + 'Dinero</button>',
+    '  <button type="button" data-form-type="kind" class="' + (initialType === 'kind' ? 'is-active' : '') + '" aria-pressed="' + (initialType === 'kind') + '"' + lockedAttr + '>' + icon('package') + 'En especie</button>',
+    '</div><span class="form-type-hint">' + typeHint + '</span></div>',
     '<div class="form-grid two">',
-    fieldMarkup('Campaña', selectWrapMarkup('campaign', campaignOptions(state.campaigns[0]?.id || ''), 'required')),
-    fieldMarkup('Fecha', '<input class="control" type="date" name="date" required value="' + today + '" max="' + today + '">'),
+    fieldMarkup('Campaña', selectWrapMarkup('campaign', recordCampaignOptions(selectedCampaign, existing?.campaignId), 'required')),
+    fieldMarkup('Fecha', '<input class="control" type="date" name="date" required value="' + esc(recordDate) + '" max="' + today + '">'),
     '</div>',
-    '<label class="form-field"><span class="form-label">Concepto de la entrega</span><input class="control" name="title" required minlength="3" maxlength="120" placeholder="Ej. Jornada de entrega en La Pila"><small class="form-hint">Una frase corta que explique qué se entregó.</small></label>',
-    '<label class="form-field"><span class="form-label">Destino o comunidad</span><input class="control" name="destination" required minlength="2" maxlength="140" placeholder="Ej. Montecristi · La Pila"><small class="form-hint">Provincia, cantón, comunidad o ruta.</small></label>',
+    '<label class="form-field"><span class="form-label">Concepto de la entrega</span><input class="control" name="title" required minlength="3" maxlength="120" placeholder="Ej. Jornada de entrega en La Pila" value="' + esc(titleValue) + '"><small class="form-hint">Una frase corta que explique qué se entregó.</small></label>',
+    '<label class="form-field"><span class="form-label">Destino o comunidad</span><input class="control" name="destination" required minlength="2" maxlength="140" placeholder="Ej. Montecristi · La Pila" value="' + esc(destinationValue) + '"><small class="form-hint">Provincia, cantón, comunidad o ruta.</small></label>',
     '<div class="form-grid two" data-form-group="money">',
-    fieldMarkup('Monto entregado (USD)', '<div class="input-money"><span>$</span><input class="control" type="number" name="amount" min="0.01" step="0.01" inputmode="decimal" placeholder="0,00" required></div>'),
+    fieldMarkup('Monto entregado (USD)', '<div class="input-money"><span>$</span><input class="control" type="number" name="amount" min="0.01" step="0.01" inputmode="decimal" placeholder="0,00" required value="' + esc(amountFieldValue) + '"></div>'),
     '</div>',
-    '<label class="form-field" data-form-group="money"><span class="form-label">Descripción de la entrega</span><textarea class="control" name="description" required minlength="5" maxlength="800" rows="3" placeholder="Qué se compró, a quién se entregó y cualquier detalle útil para la rendición de cuentas."></textarea></label>',
-    '<div data-form-group="kind" class="form-items-group">' + itemsBuilderMarkup('Insumos entregados', 'Solo puedes entregar lo que tienes disponible. Si la cantidad supera el stock verificado, el sistema lo impedirá.') + '</div>',
-    '<label class="form-field"><span class="form-label">Evidencia que respalda la entrega</span><textarea class="control" name="evidenceText" required minlength="5" maxlength="500" rows="3" placeholder="Ej. Factura 001-245 y acta de entrega firmada por el comité comunitario."></textarea><small class="form-hint">Describe el comprobante, acta o respaldo. No incluyas datos personales sensibles.</small></label>',
+    '<label class="form-field" data-form-group="money"><span class="form-label">Descripción de la entrega</span><textarea class="control" name="description" required minlength="5" maxlength="800" rows="3" placeholder="Qué se compró, a quién se entregó y cualquier detalle útil para la rendición de cuentas.">' + esc(descriptionValue) + '</textarea></label>',
+    '<div data-form-group="kind" class="form-items-group">' + itemsBuilderMarkup('Insumos entregados', 'Solo puedes entregar lo que tienes disponible. Si la cantidad supera el stock verificado, el sistema lo impedirá.', existing?.items || null) + '</div>',
+    '<label class="form-field"><span class="form-label">Evidencia que respalda la entrega</span><textarea class="control" name="evidenceText" required minlength="5" maxlength="500" rows="3" placeholder="Ej. Factura 001-245 y acta de entrega firmada por el comité comunitario.">' + esc(evidenceValue) + '</textarea><small class="form-hint">Describe el comprobante, acta o respaldo. No incluyas datos personales sensibles.</small></label>',
     '<div class="form-grid two">',
-    fieldMarkup('Referencia de evidencia <em>Opcional</em>', '<input class="control" name="reference" maxlength="60" placeholder="Ej. FAC-001-245">'),
+    fieldMarkup('Referencia de evidencia <em>Opcional</em>', '<input class="control" name="reference" maxlength="60" placeholder="Ej. FAC-001-245" value="' + esc(referenceValue) + '">'),
     '</div>',
     '<div class="form-error" role="alert" hidden></div>',
-    '<p class="form-note">' + icon('shield-check') + '<span>' + (CONFIG.demoMode ? 'La entrega entra como pendiente. Revísala y verifícala para que pase al libro público y sume en el total entregado.' : 'Se abrirá un issue en GitHub con el borrador. No se publicará hasta que una persona mantenedora lo verifique.') + '</span></p>',
+    '<p class="form-note">' + icon('shield-check') + '<span>' + (existing ? 'Al guardar, la corrección vuelve a la bandeja de moderación y reemplaza los datos anteriores.' : 'La entrega entra como pendiente. Otra persona del equipo deberá verificarla para que pase al libro público y sume en el total entregado.') + '</span></p>',
     '</form>'
   ].join('\n');
 
   const footer = [
     '<button type="button" class="btn btn-quiet" data-dialog-close>Cancelar</button>',
-    '<button type="submit" form="delivery-form" class="btn btn-primary">' + icon(CONFIG.demoMode ? 'plus' : 'external-link') + (CONFIG.demoMode ? 'Guardar entrega' : 'Abrir borrador en GitHub') + '</button>'
+    '<button type="submit" form="delivery-form" class="btn btn-primary">' + icon(existing ? 'check' : 'plus') + (existing ? 'Guardar corrección' : (CONFIG.demoMode ? 'Guardar entrega' : 'Abrir borrador en GitHub')) + '</button>'
   ].join('');
 
   openDialog({
-    title: 'Registrar entrega',
-    description: CONFIG.demoMode ? 'La entrega entra como pendiente. Revísala y verifícala para publicarla y sumarla al total entregado.' : 'Completa los datos. Se abrirá GitHub con el borrador del issue para que lo revises y publiques.',
+    title: existing ? 'Editar entrega' : 'Registrar entrega',
+    description: existing ? 'Corrige los datos. Al guardar, la entrega vuelve a moderación y queda fuera del libro público hasta ser verificada otra vez.' : (CONFIG.demoMode ? 'La entrega entra como pendiente. Otra persona del equipo deberá verificarla para publicarla y sumarla al total entregado.' : 'Completa los datos. Se abrirá GitHub con el borrador del issue para que lo revises y publiques.'),
     size: 'lg',
     content,
     footer,
@@ -1012,10 +1255,18 @@ function openDeliveryForm(preferredType = 'money') {
           if (type === 'money') {
             const amount = Number(form.querySelector('[name="amount"]').value);
             if (CONFIG.demoMode) {
+              const payload = { campaignId, date, title, destination, description, amount, evidenceText, reference };
               deliveryTab = 'all';
-              addMoneyDelivery({ campaignId, date, title, destination, description, amount, evidenceText, reference });
-              dialogEl.close();
-              toast('Entrega registrada como pendiente de verificación.', 'success');
+              deliveryLimit = 10;
+              if (existing) {
+                updateRecord(editing.collection, editing.id, payload);
+                dialogEl.close();
+                toast('Entrega actualizada y reenviada a moderación.', 'success');
+              } else {
+                addMoneyDelivery(payload);
+                dialogEl.close();
+                toast('Entrega registrada como pendiente de verificación.', 'success');
+              }
             } else {
               const record = { esquema: 'cuenta-clara/v1', tipo: 'entrega_dinero', campana: campaignId, fecha: date, titulo: title, descripcion: description, monto: amount, destino: destination, evidencia: evidenceText };
               if (reference) record.referencia = reference;
@@ -1028,10 +1279,18 @@ function openDeliveryForm(preferredType = 'money') {
           } else {
             const items = readItemsFromForm(form);
             if (CONFIG.demoMode) {
+              const payload = { campaignId, date, title, destination, evidenceText, reference, items };
               deliveryTab = 'all';
-              addInKindDelivery({ campaignId, date, title, destination, evidenceText, reference, items });
-              dialogEl.close();
-              toast('Entrega en especie registrada como pendiente de verificación.', 'success');
+              deliveryLimit = 10;
+              if (existing) {
+                updateRecord(editing.collection, editing.id, payload);
+                dialogEl.close();
+                toast('Entrega actualizada y reenviada a moderación.', 'success');
+              } else {
+                addInKindDelivery(payload);
+                dialogEl.close();
+                toast('Entrega en especie registrada como pendiente de verificación.', 'success');
+              }
             } else {
               const record = { esquema: 'cuenta-clara/v1', tipo: 'entrega_especie', campana: campaignId, fecha: date, titulo: title, destino: destination, evidencia: evidenceText, items: items.map((item) => ({ nombre: item.name, cantidad: item.qty, unidad: item.unit })) };
               if (reference) record.referencia = reference;
@@ -1044,6 +1303,304 @@ function openDeliveryForm(preferredType = 'money') {
           }
         } catch (error) {
           setFormError(form, error.message || 'No se pudo guardar la entrega.');
+        }
+      });
+    }
+  });
+}
+
+/* ---------- Equipo y organizaciones ---------- */
+
+function roleBadge(role) {
+  const meta = ROLE_META[role] || { short: role };
+  return '<span class="role-badge role-' + esc(role) + '">' + esc(meta.short) + '</span>';
+}
+
+function scopeLabelForUser(user, orgs) {
+  if (user.role === 'admin') return 'Todas las organizaciones';
+  const org = (orgs || []).find((entry) => entry.id === user.organizationId);
+  if (org) return org.nombre;
+  return user.role === 'moderator' ? 'Moderación global' : 'Sin organización';
+}
+
+function renderTeamView(currentState) {
+  if (!isAdmin(currentUser)) {
+    return [
+      pageIntro('Accesos', 'Esta sección es <em>solo para administración.</em>', 'Aquí se gestionan las cuentas y las organizaciones de la plataforma.', ''),
+      '<div class="empty-state"><span class="empty-state-icon">' + icon('lock') + '</span><h3>Acceso reservado</h3><p>Tu rol puede trabajar en sus campañas y registros, pero no administrar cuentas ni organizaciones. Pide a administración si necesitas un cambio.</p><a class="btn btn-secondary" href="#resumen">Volver al resumen</a></div>'
+    ].join('\n');
+  }
+  const users = listUsers();
+  const organizations = currentState.organizations || [];
+  const adminCount = users.filter((user) => user.role === 'admin' && user.active).length;
+  const moderatorCount = users.filter((user) => user.role === 'moderator' && user.active).length;
+  const roleCards = Object.entries(ROLE_META).map(([role, meta]) => [
+    '<article class="admin-role-card role-card-' + role + '">',
+    '  <span class="admin-role-icon">' + icon(role === 'admin' ? 'shield-check' : role === 'moderator' ? 'clipboard-check' : 'pencil') + '</span>',
+    '  <div><strong>' + esc(meta.label) + '</strong><p>' + esc(meta.description) + '</p></div>',
+    '</article>'
+  ].join('\n')).join('\n');
+  const userRows = users.map((user) => {
+    const isMe = user.id === currentUser.id;
+    return [
+      '<tr>',
+      '  <td><div class="admin-person"><span class="avatar tone-' + toneFor(user.name) + '" aria-hidden="true">' + esc(initialsFor(user.name)) + '</span><div><strong>' + esc(user.name) + (isMe ? ' <span class="admin-you">Tú</span>' : '') + '</strong><small>' + esc(user.email) + '</small></div></div></td>',
+      '  <td>' + roleBadge(user.role) + '</td>',
+      '  <td><span class="admin-scope-cell">' + esc(scopeLabelForUser(user, organizations)) + '</span></td>',
+      '  <td>' + (user.active ? '<span class="status-badge status-verified">' + icon('check') + 'Activa</span>' : '<span class="status-badge status-neutral">' + icon('clock') + 'Desactivada</span>') + '</td>',
+      '  <td class="admin-cell-action"><button type="button" class="admin-row-link" data-action="edit-user" data-user-id="' + esc(user.id) + '">Editar</button></td>',
+      '</tr>'
+    ].join('\n');
+  }).join('\n');
+  const organizationCards = organizations.map((org) => {
+    const campaigns = currentState.campaigns.filter((campaign) => campaign.organizacionId === org.id);
+    const members = users.filter((user) => user.organizationId === org.id).length;
+    return [
+      '<article class="admin-organization-card">',
+      '  <div class="admin-organization-top"><span class="admin-organization-monogram">' + esc(org.initials || 'ORG') + '</span><div><h3>' + esc(org.nombre) + '</h3><p>' + esc((org.tipo || 'Organización social') + ' · ' + (org.base || 'Ecuador')) + '</p></div></div>',
+      '  <p class="admin-organization-desc">' + esc(org.descripcion || 'Sin descripción todavía.') + '</p>',
+      '  <div class="admin-organization-stats"><span><b>' + formatNumber(campaigns.length) + '</b> campaña' + (campaigns.length === 1 ? '' : 's') + '</span><span><b>' + formatNumber(members) + '</b> persona' + (members === 1 ? '' : 's') + '</span></div>',
+      '  <div class="admin-campaign-actions"><button type="button" class="btn btn-secondary btn-sm" data-action="edit-organization" data-org-id="' + esc(org.id) + '">' + icon('pencil') + 'Editar organización</button></div>',
+      '</article>'
+    ].join('\n');
+  }).join('\n');
+
+  return [
+    pageIntro(
+      'Accesos',
+      'Un equipo, <em>distintos permisos.</em>',
+      'Administra quién puede entrar, qué rol tiene y a qué organización pertenece. La separación de funciones es lo que hace confiable la moderación.',
+      '<button type="button" class="btn btn-primary" data-action="new-user">' + icon('user-plus') + 'Nuevo usuario</button><button type="button" class="btn btn-secondary" data-action="new-organization">' + icon('building') + 'Nueva organización</button>'
+    ),
+    '<div class="admin-mini-metrics">',
+    miniMetric('Cuentas activas', formatNumber(users.filter((user) => user.active).length), adminCount + ' administración · ' + moderatorCount + ' moderación'),
+    miniMetric('Organizaciones', formatNumber(organizations.length), 'Con campañas en la plataforma'),
+    miniMetric('Cuentas totales', formatNumber(users.length), 'Invitaciones creadas por administración'),
+    '</div>',
+    '<div class="admin-role-grid">' + roleCards + '</div>',
+    '<section class="admin-card admin-table-card">',
+    '  <div class="admin-table-meta"><span><strong>Cuentas del equipo</strong></span><span>Los cambios de rol se aplican de inmediato.</span></div>',
+    '  <div class="admin-table-tools admin-table-tools-plain"><div class="admin-card-head"><div><h3>Usuarios y roles</h3><p>Cada persona entra con su correo y contraseña local de demostración.</p></div></div></div>',
+    '  <div class="admin-table-scroll"><table class="admin-table admin-team-table"><thead><tr><th>Persona</th><th>Rol</th><th>Ámbito</th><th>Estado</th><th><span class="sr-only">Acciones</span></th></tr></thead><tbody>' + userRows + '</tbody></table></div>',
+    '</section>',
+    '<div class="admin-section-heading"><div><span class="admin-kicker">Aliados</span><h3>Organizaciones</h3><p>Cada campaña y cada cuenta pertenece a una organización.</p></div></div>',
+    organizations.length ? '<div class="admin-organization-grid">' + organizationCards + '</div>' : '<div class="empty-state"><h3>No hay organizaciones todavía</h3><p>Crea la primera organización para poder asignar campañas y usuarios.</p><button type="button" class="btn btn-primary" data-action="new-organization">Nueva organización</button></div>',
+    '<div class="admin-note">' + icon('info') + '<div><strong>Seguridad de esta demostración.</strong> Las contraseñas se guardan con hash PBKDF2 y sal aleatoria en este navegador, nunca en claro. Aun así, la autenticación es local: para producción hay que conectar un proveedor de identidad y una base de datos con permisos por organización.</div></div>'
+  ].join('\n');
+}
+
+function openUserForm(userId = null) {
+  if (!isAdmin(currentUser)) return;
+  const users = listUsers();
+  const existing = userId ? users.find((user) => user.id === userId) : null;
+  const organizations = state.organizations || [];
+  const orgOptions = organizations.map((org) => '<option value="' + esc(org.id) + '"' + (existing?.organizationId === org.id ? ' selected' : '') + '>' + esc(org.nombre) + '</option>').join('');
+  const roles = Object.entries(ROLE_META).map(([role, meta]) => '<option value="' + role + '"' + ((existing?.role || 'editor') === role ? ' selected' : '') + '>' + esc(meta.label) + '</option>').join('');
+  const content = [
+    '<form id="user-form" class="admin-form" novalidate>',
+    '<div class="form-grid two">',
+    fieldMarkup('Nombre visible', '<input class="control" name="name" required minlength="3" maxlength="80" value="' + esc(existing?.name || '') + '" placeholder="Nombre y apellido o nombre del equipo">'),
+    fieldMarkup('Correo electrónico', '<input class="control" name="email" type="email" required maxlength="120" autocomplete="off" value="' + esc(existing?.email || '') + '" placeholder="equipo@organizacion.ec">'),
+    '</div>',
+    '<div class="form-grid two">',
+    fieldMarkup('Rol', selectWrapMarkup('role', roles)),
+    fieldMarkup('Organización', selectWrapMarkup('organizationId', '<option value="">Todas las organizaciones (solo moderación global)</option>' + orgOptions)),
+    '</div>',
+    '<p class="form-hint">Editor/a necesita una organización. Administración no necesita ámbito. Un/a moderador/a sin organización puede revisar todas las organizaciones.</p>',
+    '<label class="form-check"><input type="checkbox" name="active"' + (existing ? (existing.active ? ' checked' : '') : ' checked') + '><span><strong>Cuenta activa</strong><small>Si se desactiva, la persona no puede iniciar sesión.</small></span></label>',
+    fieldMarkup(existing ? 'Nueva contraseña (opcional)' : 'Contraseña temporal', '<input class="control" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="100" placeholder="' + (existing ? 'Dejar en blanco para no cambiarla' : 'Mínimo 8 caracteres, con letra y número') + '"><small class="form-hint">' + (existing ? 'Si escribes una nueva, la anterior deja de funcionar de inmediato.' : 'Compártela por un canal privado con la persona.') + '</small>'),
+    '<div class="form-error" role="alert" hidden></div>',
+    '</form>'
+  ].join('\n');
+  const footer = '<button type="button" class="btn btn-quiet" data-dialog-close>Cancelar</button><button type="submit" form="user-form" class="btn btn-primary">' + icon('check') + (existing ? 'Guardar usuario' : 'Crear usuario') + '</button>';
+  openDialog({
+    title: existing ? 'Editar usuario' : 'Nuevo usuario',
+    description: 'Los roles determinan qué puede hacer cada persona y sobre qué organización.',
+    size: 'lg', content, footer,
+    onReady(dialogEl) {
+      const form = dialogEl.querySelector('#user-form');
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        setFormError(form, '');
+        if (!form.checkValidity()) { form.reportValidity(); return; }
+        const payload = {
+          name: form.querySelector('[name="name"]').value,
+          email: form.querySelector('[name="email"]').value,
+          role: form.querySelector('[name="role"]').value,
+          organizationId: form.querySelector('[name="organizationId"]').value,
+          active: form.querySelector('[name="active"]').checked
+        };
+        const password = form.querySelector('[name="password"]').value;
+        try {
+          if (existing) {
+            const patch = { ...payload };
+            if (password) patch.password = password;
+            await updateUser(existing.id, patch);
+            dialogEl.close();
+            toast('Usuario actualizado.', 'success');
+          } else {
+            await createUser({ ...payload, password });
+            dialogEl.close();
+            toast('Usuario creado. Ya puede iniciar sesión con la contraseña temporal.', 'success');
+          }
+        } catch (error) {
+          setFormError(form, error.message || 'No se pudo guardar el usuario.');
+        }
+      });
+    }
+  });
+}
+
+function openOrganizationForm(orgId = null) {
+  if (!canManageOrganizations(currentUser)) return;
+  const existing = orgId ? state.organizations.find((org) => org.id === orgId) : null;
+  if (orgId && !existing) { toast('No se encontró la organización.', 'error'); return; }
+  const content = [
+    '<form id="organization-form" class="admin-form" novalidate>',
+    '<div class="form-grid two">',
+    fieldMarkup('Nombre de la organización', '<input class="control" name="nombre" required minlength="3" maxlength="80" value="' + esc(existing?.nombre || '') + '" placeholder="Ej. Red Raíz Costera">'),
+    fieldMarkup('Iniciales', '<input class="control" name="initials" required minlength="2" maxlength="4" value="' + esc(existing?.initials || '') + '" placeholder="Ej. RC" style="text-transform:uppercase">'),
+    '</div>',
+    '<div class="form-grid two">',
+    fieldMarkup('Tipo de organización', '<input class="control" name="tipo" maxlength="80" value="' + esc(existing?.tipo || '') + '" placeholder="Ej. Red territorial de colectivos">'),
+    fieldMarkup('Base territorial', '<input class="control" name="base" maxlength="60" value="' + esc(existing?.base || '') + '" placeholder="Ej. Manabí">'),
+    '</div>',
+    fieldMarkup('Descripción pública', '<textarea class="control" name="descripcion" maxlength="500" rows="3" placeholder="Qué hace la organización y cómo acompaña la ayuda.">' + esc(existing?.descripcion || '') + '</textarea>'),
+    '<div class="form-error" role="alert" hidden></div>',
+    '<p class="form-note">' + icon('shield-check') + '<span>El nombre y las iniciales se mostrarán en las campañas públicas de esta organización.</span></p>',
+    '</form>'
+  ].join('\n');
+  const footer = '<button type="button" class="btn btn-quiet" data-dialog-close>Cancelar</button><button type="submit" form="organization-form" class="btn btn-primary">' + icon('check') + (existing ? 'Guardar organización' : 'Crear organización') + '</button>';
+  openDialog({
+    title: existing ? 'Editar organización' : 'Nueva organización',
+    description: 'Las organizaciones agrupan campañas, movimientos y cuentas de equipo.',
+    size: 'lg', content, footer,
+    onReady(dialogEl) {
+      const form = dialogEl.querySelector('#organization-form');
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        setFormError(form, '');
+        if (!form.checkValidity()) { form.reportValidity(); return; }
+        const payload = {
+          nombre: form.querySelector('[name="nombre"]').value,
+          initials: form.querySelector('[name="initials"]').value,
+          tipo: form.querySelector('[name="tipo"]').value,
+          base: form.querySelector('[name="base"]').value,
+          descripcion: form.querySelector('[name="descripcion"]').value
+        };
+        try {
+          saveOrganization(payload, { id: existing?.id || null });
+          dialogEl.close();
+          toast(existing ? 'Organización actualizada.' : 'Organización creada. Ya puedes asignarle campañas y usuarios.', 'success');
+        } catch (error) {
+          setFormError(form, error.message || 'No se pudo guardar la organización.');
+        }
+      });
+    }
+  });
+}
+
+function openCampaignForm(campaignId = null) {
+  if (!currentUser) return;
+  const existing = campaignId ? getCampaign(state.campaigns, campaignId) : null;
+  if (campaignId && !existing) { toast('No se encontró la campaña.', 'error'); return; }
+  if (existing && !canEditCampaign(currentUser, existing)) { toast('No tienes permiso para editar esta campaña.', 'error'); return; }
+  if (!existing && !canCreateCampaign(currentUser)) { toast('Tu rol no permite crear campañas.', 'error'); return; }
+  const organizations = isAdmin(currentUser) ? state.organizations : state.organizations.filter((org) => org.id === currentUser.organizationId);
+  if (!organizations.length) { toast('Primero crea una organización para poder crear campañas.', 'error'); return; }
+  const today = todayISO();
+  const value = {
+    titulo: existing?.titulo || '', provincia: existing?.provincia || '', zona: existing?.zona || '',
+    organizacionId: existing?.organizacionId || organizations[0].id, categoria: existing?.categoria || '',
+    contexto: existing?.contexto || 'Respuesta solidaria en la costa ecuatoriana', tema: existing?.tema || 'agua',
+    resumen: existing?.resumen || '', historia: Array.isArray(existing?.historia) ? existing.historia.join(String.fromCharCode(10) + String.fromCharCode(10)) : '',
+    metaUsd: existing?.metaUsd !== undefined ? String(existing.metaUsd) : '', inicio: existing?.inicio || today,
+    estado: existing?.estado || 'borrador', prioridades: Array.isArray(existing?.prioridades) ? existing.prioridades.join(', ') : '',
+    centros: Array.isArray(existing?.centros) ? existing.centros.map((centro) => [centro.nombre, centro.horario || '', centro.recibe || ''].join(' | ')).join(String.fromCharCode(10)) : ''
+  };
+  const orgOptions = organizations.map((org) => '<option value="' + esc(org.id) + '"' + (value.organizacionId === org.id ? ' selected' : '') + '>' + esc(org.nombre) + '</option>').join('');
+  const themeOptions = [['agua', 'Agua · celeste'], ['hoja', 'Hoja · verde'], ['hogar', 'Hogar · coral'], ['salud', 'Salud · lavanda']].map(([key, label]) => '<option value="' + key + '"' + (value.tema === key ? ' selected' : '') + '>' + label + '</option>').join('');
+  const stateOptions = [['borrador', 'Borrador — privado, no visible en el portal'], ['activa', 'Activa — visible y permite nuevos registros'], ['pausada', 'Pausada — visible, sin registros nuevos'], ['finalizada', 'Finalizada — visible como histórica']].map(([key, label]) => '<option value="' + key + '"' + (value.estado === key ? ' selected' : '') + '>' + label + '</option>').join('');
+  const recordCount = existing ? RECORD_COLLECTIONS.reduce((sum, collection) => sum + state[collection].filter((record) => record.campaignId === existing.id).length, 0) : 0;
+  const content = [
+    '<form id="campaign-form" class="admin-form" novalidate>',
+    fieldMarkup('Título de la campaña', '<input class="control" name="titulo" required minlength="5" maxlength="90" value="' + esc(value.titulo) + '" placeholder="Ej. Agua limpia para Manabí">'),
+    '<div class="form-grid two">',
+    fieldMarkup('Provincia', '<input class="control" name="provincia" required minlength="2" maxlength="40" value="' + esc(value.provincia) + '" placeholder="Ej. Manabí" list="province-suggestions"><datalist id="province-suggestions"><option value="Manabí"></option><option value="Esmeraldas"></option><option value="Guayas"></option><option value="El Oro"></option></datalist>'),
+    fieldMarkup('Zona o comunidades', '<input class="control" name="zona" required minlength="2" maxlength="120" value="' + esc(value.zona) + '" placeholder="Ej. Portoviejo, Montecristi y Jipijapa">'),
+    '</div>',
+    '<div class="form-grid two">',
+    fieldMarkup('Organización responsable', selectWrapMarkup('organizacionId', orgOptions, isAdmin(currentUser) ? '' : 'disabled')),
+    fieldMarkup('Categoría', '<input class="control" name="categoria" required minlength="2" maxlength="60" value="' + esc(value.categoria) + '" placeholder="Ej. Agua y refugio">'),
+    '</div>',
+    '<div class="form-grid two">',
+    fieldMarkup('Tema visual', selectWrapMarkup('tema', themeOptions)),
+    fieldMarkup('Estado de publicación', selectWrapMarkup('estado', stateOptions)),
+    '</div>',
+    '<div class="form-grid two">',
+    fieldMarkup('Meta de recaudación (USD)', '<div class="input-money"><span>$</span><input class="control" type="number" name="metaUsd" min="1" step="0.01" required value="' + esc(value.metaUsd) + '" placeholder="0,00"></div>'),
+    fieldMarkup('Fecha de inicio', '<input class="control" type="date" name="inicio" required value="' + esc(value.inicio) + '">'),
+    '</div>',
+    fieldMarkup('Resumen público', '<textarea class="control" name="resumen" required minlength="10" maxlength="320" rows="2" placeholder="Una o dos frases que expliquen qué financiará la campaña.">' + esc(value.resumen) + '</textarea>'),
+    fieldMarkup('Historia de la campaña', '<textarea class="control" name="historia" maxlength="6000" rows="4" placeholder="Contexto, necesidades y cómo se usarán los aportes. Separa los párrafos con una línea en blanco.">' + esc(value.historia) + '</textarea><small class="form-hint">Cada línea en blanco separa un párrafo. Se muestra en la página pública.</small>'),
+    fieldMarkup('Prioridades', '<input class="control" name="prioridades" maxlength="500" value="' + esc(value.prioridades) + '" placeholder="Ej. Agua segura, Kits de higiene, Abrigo"><small class="form-hint">Sepáralas con comas. Se mostrarán como etiquetas en la campaña.</small>'),
+    fieldMarkup('Contexto (etiqueta superior)', '<input class="control" name="contexto" maxlength="140" value="' + esc(value.contexto) + '">'),
+    fieldMarkup('Centros de acopio', '<textarea class="control" name="centros" maxlength="2500" rows="3" placeholder="Nombre | Horario | Qué recibe&#10;Ej. Centro de acopio · Portoviejo | Lun a sáb · 09:00–17:00 | Agua, alimentos no perecibles">' + esc(value.centros) + '</textarea><small class="form-hint">Un centro por línea. Separa nombre, horario y lo que recibe con |. Déjalo vacío si aún no hay un centro confirmado.</small>'),
+    '<div class="form-error" role="alert" hidden></div>',
+    '<p class="form-note">' + icon('info') + '<span>Los borradores no son visibles en el portal ni admiten movimientos. Para que el público la vea, cambia el estado a <strong>Activa</strong>.</span></p>',
+    '</form>'
+  ].join('\n');
+  const deleteBtn = existing && recordCount === 0 && canEditCampaign(currentUser, existing)
+    ? '<button type="button" class="btn btn-quiet admin-danger-link" data-delete-campaign>' + icon('trash') + 'Eliminar campaña</button>' : '';
+  const footer = deleteBtn + '<button type="button" class="btn btn-quiet" data-dialog-close>Cancelar</button><button type="submit" form="campaign-form" class="btn btn-primary">' + icon('check') + (existing ? 'Guardar cambios' : 'Crear campaña') + '</button>';
+  openDialog({
+    title: existing ? 'Editar campaña' : 'Nueva campaña',
+    description: existing ? 'Actualiza la información pública y el estado de la campaña.' : 'Crea la campaña como borrador. Podrás publicarla cuando la información esté lista.',
+    size: 'lg', content, footer,
+    onReady(dialogEl) {
+      const form = dialogEl.querySelector('#campaign-form');
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        setFormError(form, '');
+        if (!form.checkValidity()) { form.reportValidity(); return; }
+        const payload = {
+          titulo: form.querySelector('[name="titulo"]').value,
+          provincia: form.querySelector('[name="provincia"]').value,
+          zona: form.querySelector('[name="zona"]').value,
+          organizacionId: form.querySelector('[name="organizacionId"]').value,
+          categoria: form.querySelector('[name="categoria"]').value,
+          tema: form.querySelector('[name="tema"]').value,
+          estado: form.querySelector('[name="estado"]').value,
+          metaUsd: Number(form.querySelector('[name="metaUsd"]').value),
+          inicio: form.querySelector('[name="inicio"]').value,
+          resumen: form.querySelector('[name="resumen"]').value,
+          historia: form.querySelector('[name="historia"]').value,
+          prioridades: form.querySelector('[name="prioridades"]').value,
+          contexto: form.querySelector('[name="contexto"]').value,
+          centros: form.querySelector('[name="centros"]').value
+        };
+        try {
+          const saved = saveCampaign(payload, { id: existing?.id || null });
+          dialogEl.close();
+          toast(existing ? 'Cambios de la campaña guardados.' : ('Campaña creada como ' + (CAMPAIGN_STATE_LABELS[saved.estado] || 'borrador') + '.'), 'success');
+        } catch (error) {
+          setFormError(form, error.message || 'No se pudo guardar la campaña.');
+        }
+      });
+      dialogEl.querySelector('[data-delete-campaign]')?.addEventListener('click', async () => {
+        if (!existing) return;
+        const confirmed = await confirmDialog({
+          title: '¿Eliminar la campaña?',
+          message: 'Se eliminará la campaña de forma permanente. Solo es posible si no tiene movimientos registrados.',
+          confirmLabel: 'Sí, eliminar', cancelLabel: 'Cancelar', tone: 'danger'
+        });
+        if (!confirmed) return;
+        try {
+          deleteCampaign(existing.id);
+          dialogEl.close();
+          toast('Campaña eliminada.', 'success');
+        } catch (error) {
+          setFormError(form, error.message || 'No se pudo eliminar la campaña.');
         }
       });
     }
@@ -1080,13 +1637,16 @@ async function handleRootClick(event) {
   const action = target.dataset.action;
   if (action === 'toggle-menu') { setSidebar(!sidebarOpen); return; }
   if (action === 'close-menu') { closeSidebar(); return; }
+  if (action === 'logout') { logout(); window.location.replace('acceso.html?logout=1'); return; }
   if (action === 'new-donation') {
+    if (!canCreateAnyRecord()) { toast('Tu rol no permite registrar donaciones. Pide acceso a una persona editora o administradora.', 'error'); return; }
     const requested = target.dataset.kind;
     const defaultType = target.closest('#admin-view')?.querySelector('[data-action="new-donation"]') === target && getRouteFromHash() === 'donaciones' ? donationTab : 'money';
     openDonationForm(requested || defaultType);
     return;
   }
   if (action === 'new-delivery') {
+    if (!canCreateAnyRecord()) { toast('Tu rol no permite registrar entregas. Pide acceso a una persona editora o administradora.', 'error'); return; }
     const requested = target.dataset.kind;
     openDeliveryForm(requested || (deliveryTab === 'kind' ? 'kind' : 'money'));
     return;
@@ -1098,6 +1658,13 @@ async function handleRootClick(event) {
   if (action === 'donations-more') { donationLimit += 10; refreshDonationsTable(); return; }
   if (action === 'deliveries-more') { deliveryLimit += 10; refreshDeliveriesTable(); return; }
   if (action === 'review-record') { openRecordDetail(target.dataset.collection, target.dataset.recordId); return; }
+  if (action === 'edit-record') { openRecordEdit(target.dataset.collection, target.dataset.recordId); return; }
+  if (action === 'new-campaign') { openCampaignForm(); return; }
+  if (action === 'edit-campaign') { openCampaignForm(target.dataset.campaignId); return; }
+  if (action === 'new-user') { if (isAdmin(currentUser)) openUserForm(); return; }
+  if (action === 'edit-user') { if (isAdmin(currentUser)) openUserForm(target.dataset.userId); return; }
+  if (action === 'new-organization') { if (canManageOrganizations(currentUser)) openOrganizationForm(); return; }
+  if (action === 'edit-organization') { if (canManageOrganizations(currentUser)) openOrganizationForm(target.dataset.orgId); return; }
   if (action === 'copy-campaign-link') {
     const url = new URL('campana.html?id=' + encodeURIComponent(target.dataset.campaignId || ''), window.location.href).href;
     const ok = await copyText(url);
@@ -1105,12 +1672,20 @@ async function handleRootClick(event) {
     return;
   }
   if (action === 'export-backup') {
-    downloadFile('cuenta-clara-respaldo-' + todayISO() + '.json', exportBackup(), 'application/json;charset=utf-8');
-    toast('Respaldo JSON descargado.', 'success');
+    if (!isAdmin(currentUser)) { toast('Solo la administración puede exportar el respaldo completo.', 'error'); return; }
+    try {
+      downloadFile('cuenta-clara-respaldo-' + todayISO() + '.json', exportBackup(), 'application/json;charset=utf-8');
+      toast('Respaldo JSON descargado.', 'success');
+    } catch (error) { toast(error.message || 'No se pudo exportar el respaldo.', 'error'); }
     return;
   }
-  if (action === 'import-backup') { document.getElementById('admin-import-input')?.click(); return; }
+  if (action === 'import-backup') {
+    if (!isAdmin(currentUser)) { toast('Solo la administración puede importar un respaldo completo.', 'error'); return; }
+    document.getElementById('admin-import-input')?.click();
+    return;
+  }
   if (action === 'reset-demo') {
+    if (!isAdmin(currentUser)) { toast('Solo la administración puede restablecer la demostración.', 'error'); return; }
     const confirmed = await confirmDialog({
       title: '¿Restablecer los datos de ejemplo?',
       message: 'Se descartarán todos los cambios guardados en este navegador y volverán las donaciones y entregas originales de la demostración. Esta acción no se puede deshacer.',
@@ -1120,7 +1695,8 @@ async function handleRootClick(event) {
     });
     if (confirmed) {
       resetDemo();
-      toast('Los datos de ejemplo fueron restablecidos.', 'success');
+      await resetAuthDemo();
+      window.location.replace('acceso.html?reset=1');
     }
     return;
   }
@@ -1167,19 +1743,38 @@ function wireGlobalEvents() {
   });
 }
 
+function redirectToLogin() {
+  const next = window.location.pathname + window.location.search + window.location.hash;
+  window.location.replace('acceso.html?next=' + encodeURIComponent(next));
+}
+
 async function boot() {
-  initShell();
-  wireGlobalEvents();
-  if (!ROUTE_META[window.location.hash.replace('#', '')]) {
-    window.history.replaceState(null, '', window.location.pathname + window.location.search + '#resumen');
-  }
   try {
+    currentUser = await initAuth();
+    if (!currentUser) { redirectToLogin(); return; }
+    initShell();
+    wireGlobalEvents();
+    if (!ROUTE_META[window.location.hash.replace('#', '')]) {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search + '#resumen');
+    }
     const initial = await initStore();
-    state = initial;
+    state = scopeStateForUser(initial, currentUser);
     status = getStatus();
+    updateShellUser();
     subscribe((nextState, nextStatus) => {
-      state = nextState;
+      state = scopeStateForUser(nextState, currentUser);
       status = nextStatus;
+      updateShellUser();
+      renderRoute();
+    });
+    subscribeAuth((user) => {
+      if (!user) {
+        if (!window.location.pathname.endsWith('acceso.html')) window.location.replace('acceso.html?logout=1');
+        return;
+      }
+      currentUser = user;
+      state = scopeStateForUser(getState(), currentUser);
+      updateShellUser();
       renderRoute();
     });
     renderRoute();

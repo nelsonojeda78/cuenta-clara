@@ -54,7 +54,33 @@ export function relativeDay(iso, now = new Date()) {
 }
 
 export function isVerified(record) {
+  if (record?.reviewStatus) return record.reviewStatus === 'verificado';
   return record?.verified !== false;
+}
+
+export function reviewStatusOf(record) {
+  if (record?.reviewStatus) return record.reviewStatus;
+  return isVerified(record) ? 'verificado' : 'pendiente';
+}
+
+export const CAMPAIGN_STATE_LABELS = { borrador: 'Borrador', activa: 'Activa', pausada: 'Pausada', finalizada: 'Finalizada' };
+
+export function isPublicCampaign(campaign) {
+  return Boolean(campaign) && campaign.estado !== 'borrador';
+}
+
+export function publicState(state) {
+  const campaigns = (state.campaigns || []).filter(isPublicCampaign);
+  const ids = new Set(campaigns.map((campaign) => campaign.id));
+  const filter = (list) => (list || []).filter((record) => ids.has(record.campaignId));
+  return {
+    ...state,
+    campaigns,
+    moneyDonations: filter(state.moneyDonations),
+    inKindDonations: filter(state.inKindDonations),
+    moneyDeliveries: filter(state.moneyDeliveries),
+    inKindDeliveries: filter(state.inKindDeliveries)
+  };
 }
 
 export function getCampaign(campaigns, id) {
@@ -136,10 +162,14 @@ export function campaignStats(state, campaignId, { includeUnverified = false } =
 }
 
 export function overallStats(state, { includeUnverified = false } = {}) {
-  const visible = (record) => includeUnverified || isVerified(record);
+  const allowedCampaigns = new Set((state.campaigns || []).filter((campaign) => campaign.estado !== 'borrador').map((campaign) => campaign.id));
+  const visible = (record) => allowedCampaigns.has(record.campaignId) && (includeUnverified || isVerified(record));
   const money = state.moneyDonations.filter(visible);
   const kindDonations = state.inKindDonations.filter(visible);
   const out = state.moneyDeliveries.filter(visible);
+  const allRecordLists = [state.moneyDonations, state.inKindDonations, state.moneyDeliveries, state.inKindDeliveries];
+  const pendingCount = allRecordLists.reduce((count, list) => count + list.filter((record) => allowedCampaigns.has(record.campaignId) && reviewStatusOf(record) === 'pendiente').length, 0);
+  const rejectedCount = allRecordLists.reduce((count, list) => count + list.filter((record) => allowedCampaigns.has(record.campaignId) && reviewStatusOf(record) === 'rechazado').length, 0);
   const raised = sumBy(money, (d) => d.amount);
   const delivered = sumBy(out, (d) => d.amount);
   const donorNames = new Set();
@@ -161,10 +191,8 @@ export function overallStats(state, { includeUnverified = false } = {}) {
     activeCampaigns: state.campaigns.filter((campaign) => campaign.estado === 'activa').length,
     campaignCount: state.campaigns.length,
     executionPct: raised > 0 ? Math.min(100, (delivered / raised) * 100) : 0,
-    pendingCount: state.moneyDonations.filter((d) => !isVerified(d)).length +
-      state.inKindDonations.filter((d) => !isVerified(d)).length +
-      state.moneyDeliveries.filter((d) => !isVerified(d)).length +
-      state.inKindDeliveries.filter((d) => !isVerified(d)).length
+    pendingCount,
+    rejectedCount
   };
 }
 
@@ -383,10 +411,19 @@ export function byDateDesc(a, b) {
 
 export function pendingItems(state) {
   const rows = [];
-  for (const record of state.moneyDonations) if (!isVerified(record)) rows.push({ type: 'money-in', record });
-  for (const record of state.inKindDonations) if (!isVerified(record)) rows.push({ type: 'kind-in', record });
-  for (const record of state.moneyDeliveries) if (!isVerified(record)) rows.push({ type: 'money-out', record });
-  for (const record of state.inKindDeliveries) if (!isVerified(record)) rows.push({ type: 'kind-out', record });
+  for (const record of state.moneyDonations) if (reviewStatusOf(record) === 'pendiente') rows.push({ type: 'money-in', record });
+  for (const record of state.inKindDonations) if (reviewStatusOf(record) === 'pendiente') rows.push({ type: 'kind-in', record });
+  for (const record of state.moneyDeliveries) if (reviewStatusOf(record) === 'pendiente') rows.push({ type: 'money-out', record });
+  for (const record of state.inKindDeliveries) if (reviewStatusOf(record) === 'pendiente') rows.push({ type: 'kind-out', record });
+  return rows.sort((a, b) => byDateDesc(a.record, b.record));
+}
+
+export function rejectedItems(state) {
+  const rows = [];
+  for (const record of state.moneyDonations) if (reviewStatusOf(record) === 'rechazado') rows.push({ type: 'money-in', record });
+  for (const record of state.inKindDonations) if (reviewStatusOf(record) === 'rechazado') rows.push({ type: 'kind-in', record });
+  for (const record of state.moneyDeliveries) if (reviewStatusOf(record) === 'rechazado') rows.push({ type: 'money-out', record });
+  for (const record of state.inKindDeliveries) if (reviewStatusOf(record) === 'rechazado') rows.push({ type: 'kind-out', record });
   return rows.sort((a, b) => byDateDesc(a.record, b.record));
 }
 

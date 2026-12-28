@@ -5,8 +5,9 @@
 - **Moneda:** dólares estadounidenses (USD), valores numéricos. Se formatean con `Intl.NumberFormat('es-EC')`.
 - **Fechas:** cadenas ISO `AAAA-MM-DD` sin hora. Se interpretan como fechas calendario de Ecuador para mostrar; no se usan para cálculos de zona horaria.
 - **Identificadores:** en la demo los registros usan prefijos `dm-`, `de-`, `md-`, `kd-`; los provenientes de GitHub usan `gh-<número de issue>`. El `campaignId` es estable y legible: `manabi-agua`, `esmeraldas-abrigo`, `guayas-kits`, `el-oro-salud`.
-- **Verificación:** cada registro tiene `verified` booleano. **Solo los verificados participan en las vistas y totales públicos.**
-- **Datos base:** `seed.js` contiene las cuatro campañas y organizaciones de demostración. Los registros de ejemplo se marcan implícitamente como demo mediante el aviso global y el contenido ficticio.
+- **Verificación v0.2:** cada registro tiene `reviewStatus` (`pendiente`, `verificado`, `rechazado`) y el booleano heredado `verified`. **Solo los verificados participan en las vistas y totales públicos.**
+- **Datos base:** `seed.js` contiene campañas y organizaciones de demostración (`SEED_VERSION = 2`). La v0.2 añade usuarios, sesión y organizaciones editables en almacenamiento local.
+- **Fechas con hora:** los metadatos de auditoría usan ISO 8601 completo; las fechas de negocio siguen siendo `AAAA-MM-DD`.
 
 ## 2. Entidades
 
@@ -37,11 +38,13 @@
 | `historia` | string[] | Párrafos de contexto. |
 | `metaUsd` | number | Meta de recaudación en USD. |
 | `inicio` | date | Fecha de inicio de la campaña. |
-| `estado` | enum | `activa` (único usado actualmente). |
-| `prioridades` | string[] | Necesidades priorizadas. |
-| `centros` | object[] | `{ nombre, horario, recibe }`. En la demo los nombres dicen “de ejemplo”. |
+| `estado` | enum | `borrador`, `activa`, `pausada`, `finalizada`. Solo `activa` admite movimientos nuevos; `borrador` no es público. |
+| `prioridades` | string[] | Necesidades priorizadas (1–8). |
+| `centros` | object[] | `{ nombre, horario, recibe }` (0–8). En la demo los nombres dicen “de ejemplo”. |
+| `creadoPor`, `actualizadoPor` | string | ID de usuario que creó / actualizó por última vez. |
+| `creadoEn`, `actualizadoEn` | datetime | Marcas de creación y último cambio. |
 
-**Regla:** la meta no se edita desde la interfaz en v0.1. Para campañas reales se reemplaza la configuración base.
+**Regla v0.2:** la campaña se gestiona desde el panel (crear, editar, publicar, pausar, finalizar, eliminar si no tiene movimientos). No se puede volver a borrador una campaña con movimientos.
 
 ### 2.3 Donación monetaria (`moneyDonation`)
 
@@ -125,7 +128,35 @@ El inventario agrupa por `name + unit`. Un mismo insumo con otra unidad es otra 
 
 En la versión demo no hay carga de archivos; en el flujo real los archivos pueden adjuntarse al issue, pero deben redactarse.
 
-## 3. Vistas derivadas
+### 2.8 Metadatos comunes de un registro (v0.2)
+
+| Campo | Tipo | Descripción |
+| --- | --- | --- |
+| `reviewStatus` | enum | `pendiente`, `verificado` o `rechazado`. |
+| `createdBy`, `createdAt` | string / datetime | Autor y fecha de creación. Los registros semilla usan `seed`. |
+| `updatedBy`, `updatedAt` | string / datetime | Último cambio. |
+| `verifiedBy`, `verifiedAt` | string / datetime / null | Persona y momento de la verificación vigente. |
+| `rejectedBy`, `rejectedAt`, `rejectionReason` | string / datetime / string | Observación de moderación vigente. |
+| `audit` | AuditEntry[] | Bitácora append-only de acciones del registro. |
+
+**AuditEntry:** `{ id, at, by, action, detail }`. Acciones: `created`, `edited`, `resubmitted`, `verified`, `rejected`, `verification_withdrawn`.
+
+### 2.9 Usuario (`user`, autenticación local v0.2)
+
+| Campo | Tipo | Descripción |
+| --- | --- | --- |
+| `id` | string | Identificador de la cuenta. |
+| `name` | string | Nombre visible en el panel y la auditoría. |
+| `email` | string | Correo normalizado, único, usado para iniciar sesión. |
+| `role` | enum | `admin`, `moderator` o `editor`. |
+| `organizationId` | string / null | Organización de la cuenta; `null` para admin o moderación global. |
+| `active` | boolean | Si es `false`, no puede iniciar sesión. |
+| `passwordHash`, `passwordSalt`, `passwordIterations` | string / string / number | PBKDF2-SHA256 (120.000 iteraciones), sal aleatoria; nunca contraseña en claro. |
+| `createdAt`, `updatedAt`, `lastLoginAt` | datetime | Metadatos de cuenta. |
+
+Los usuarios viven en `localStorage['cuenta-clara:auth:v1']`, no en el libro de datos. La sesión vive en `cuenta-clara:session:v1` con vencimiento de 8 horas. **Esta capa es de demostración y no es una frontera de seguridad de producción.**
+
+
 
 ### 3.1 Movimiento unificado (`movement`)
 
@@ -165,7 +196,7 @@ tone/icon = categoría visual derivada del nombre
 
 ### 3.5 Totales generales (`overallStats`)
 
-Suma las estadísticas de todas las campañas más `donorCount` global, número de campañas activas, número de entregas verificadas (dinero + especie) y `pendingCount` (registros no verificados de cualquier tipo). `executionPct = delivered / raised × 100`.
+Suma las estadísticas de todas las campañas **no borrador** más `donorCount` global, número de campañas activas, número de entregas verificadas (dinero + especie). `pendingCount` cuenta solo `reviewStatus === 'pendiente'`; `rejectedCount` cuenta los devueltos con observaciones. `executionPct = delivered / raised × 100`. El portal público usa `publicState(state)`, que excluye campañas en borrador y sus registros.
 
 ## 4. Esquema público de un issue
 
@@ -233,17 +264,23 @@ El cuerpo completo del issue generado por el panel incluye un encabezado legible
 ## 5. Reglas e invariantes
 
 1. **No hay montos negativos, cero, NaN o con más de dos decimales.**
-2. **Toda referencia a campaña debe existir** en `CAMPAIGNS`. La lista es fija en v0.1.
+2. **Toda referencia a campaña debe existir** en `state.campaigns`. Las campañas son datos editables en v0.2; el borrador no admite movimientos.
 3. **No se puede verificar una entrega en especie si alguna cantidad supera el stock disponible** (calculado solo con registros verificados). La comprobación se hace en `store.js` antes de mutar.
 4. **No se puede donar “en especie” sin al menos un insumo válido** ni usar unidades fuera de la lista.
 5. **Los registros pendientes no alteran inventario ni totales públicos.**
 6. **Un nombre anónimo nunca se publica** en la vitrina, el libro ni el CSV. En GitHub, el panel directamente omite el campo `donante` cuando `anonimo: true`; además `normalizeIssueRecord` fuerza `"Anónimo"` y borra el mensaje.
-7. **El saldo puede ser negativo si los datos se editan manualmente**, pero el flujo del panel no permite entregar más dinero del recaudado; no existe una validación equivalente en `validateRecord` porque GitHub no conoce el saldo. Es una revisión humana.
-8. **La evidencia no es un archivo en la demo**: es texto con referencia. En el modo GitHub puede adjuntarse al issue, siempre que esté redactada.
+7. **Las entregas de dinero no pueden superar el saldo disponible verificado** (`recaudado − entregado`). Se comprueba al crear, editar y verificar. Si un registro verificado se retira, los totales y el saldo se recalculan.
+8. **La evidencia es texto con referencia en la demo v0.2**; no hay carga de archivos. En GitHub puede adjuntarse al issue, siempre que esté redactada.
+9. **Quien crea no modera:** el store rechaza verificar/rechazar un registro si `createdBy === currentUser.id`.
+10. **Un registro verificado no se edita directamente:** debe retirarse la verificación, corregirse y volver a moderación.
+11. **Editar o corregir devuelve el registro a `pendiente`**, limpia verificación/observación vigente y agrega `edited` o `resubmitted` a `audit`.
+12. **Retirar una verificación** cambia a `rechazado`, conserva el motivo, deja `verified: false` y agrega `verification_withdrawn`.
+13. **Un registro `rechazado` no suma ni aparece en el libro público.** El autor ve el motivo y puede corregirlo.
+14. **Los borradores no son públicos** y no cuentan en totales ni estadísticas; las campañas pausadas o finalizadas sí, para rendir cuentas.
 
 ## 6. Respaldo e importación
 
-`exportBackup()` produce un JSON con `version`, campañas, organizaciones y las cuatro colecciones (incluidos pendientes). `importBackup(text)` valida forma, versión y campos mínimos; vuelve a inyectar las campañas y organizaciones base para evitar que un respaldo altere la configuración del sitio. La importación reemplaza el estado local completo. No usar con datos de producción en la demo compartida.
+`exportBackup()` (solo administración) produce un JSON con `version`, campañas, organizaciones y las cuatro colecciones, incluidos pendientes/rechazados y su auditoría. **No incluye usuarios, hashes ni sesiones.** `importBackup(text)` (solo administración) valida forma y versión, completa metadatos faltantes con `prepareDemoState` y reemplaza el estado local de datos. Las cuentas locales permanecen. No usar con datos de producción en la demo compartida.
 
 ## 7. Ejemplo de consulta
 
@@ -259,3 +296,15 @@ inventoryForCampaign(seedDb, 'manabi-agua')
 ```
 
 Estas funciones son puras y se prueban en `tests/cuenta-clara.test.mjs`.
+
+
+## 8. Reglas de autorización aplicadas en el store
+
+- `canCreateRecord(user, campaign)`: admin, o editor con organización coincidente, solo si la campaña está `activa`.
+- `canVerifyRecord(user, record, campaign)`: admin o moderador del ámbito, y `record.createdBy !== user.id`.
+- `canEditRecord(user, record, campaign)`: admin o editor del ámbito, solo si el registro no está verificado.
+- `canEditCampaign(user, campaign)`: admin, o editor/moderador de la organización (moderador global: cualquiera).
+- `canManageOrganizations` / `canManageTeam`: solo admin.
+- `scopeStateForUser(state, user)`: devuelve solo organizaciones, campañas y registros del ámbito cuando el rol no es admin ni moderador global.
+
+Estas reglas están cubiertas por pruebas unitarias y E2E; en producción deben replicarse en el servidor (RLS, RPC y constraints).

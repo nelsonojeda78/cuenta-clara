@@ -1,115 +1,177 @@
-# Operación, verificación y publicación
+# Operación, accesos y moderación · v0.2
 
-Esta guía describe cómo mantener Cuenta Clara: cómo se publica el sitio, cómo se valida un registro, cómo se activa el modo real sobre GitHub Issues y qué revisar antes de operar con una campaña verdadera.
+Esta guía describe cómo se usa y mantiene Cuenta Clara v0.2. La versión publicada funciona en **modo local de demostración**: los datos, las cuentas y las sesiones viven en el navegador. Para operar con personas reales hace falta conectar un backend de identidad y datos (ver la sección 9).
 
 ## 1. Publicación del sitio
 
-- El flujo [`.github/workflows/pages.yml`](../.github/workflows/pages.yml) se ejecuta en cada push a `main` y también a mano desde la pestaña **Actions**.
+- `.github/workflows/pages.yml` se ejecuta en cada push a `main` o manualmente desde **Actions**.
 - Hace checkout, configura Pages, instala Node 22, corre `node --test tests/cuenta-clara.test.mjs`, empaqueta la raíz con `actions/upload-pages-artifact@v3` y despliega con `actions/deploy-pages@v4`.
-- En **Settings → Pages**, el origen debe ser **GitHub Actions**. La primera ejecución del workflow configura Pages si el repositorio tiene los permisos necesarios.
+- En **Settings → Pages**, el origen debe ser **GitHub Actions**.
 - URL pública: [https://nelsonojeda78.github.io/cuenta-clara/](https://nelsonojeda78.github.io/cuenta-clara/).
-- No hay paso de compilación: si una página se ve desactualizada, verifica que el workflow terminó en verde y recarga sin caché.
-- Si el repositorio cambia de dueño o nombre, actualiza `assets/js/config.js` (`repo`), las URLs de `sitemap`/metadatos si las agregas y esta documentación.
+- No hay compilación. Si una página se ve vieja tras el deploy, comprueba que el workflow esté verde y recarga sin caché.
+- Si cambia el repo, actualiza `assets/js/config.js` y las URLs de documentación.
 
-## 2. Etiquetas del repositorio
+## 2. Acceso y cuentas
 
-Crea estas etiquetas en **Issues → Labels** (o deja que la acción cree las automáticas):
+La pantalla de acceso es `acceso.html`. Si visitas `panel.html` sin sesión, se redirige a `acceso.html?next=...`; el parámetro `next` solo acepta URLs del mismo origen.
 
-| Etiqueta | Color sugerido | Para qué sirve |
+### Roles
+
+| Rol | Ámbito | Puede | No puede |
+| --- | --- | --- | --- |
+| **Administración** (`admin`) | Todas las organizaciones | Gestionar equipo y organizaciones, crear/editar campañas, registrar movimientos, moderar (salvo los propios), exportar/importar respaldo y restablecer la demo | Verificar o moderar un registro creado por su propia cuenta |
+| **Moderación** (`moderator`) | Global (`organizationId: null`) o una organización | Revisar, verificar, rechazar y retirar verificación en su ámbito; editar campañas de su organización/globales | Crear donaciones o entregas; verificar registros propios; gestionar equipo u organizaciones |
+| **Editor/a** (`editor`) | Su organización obligatoria | Crear y editar campañas de su organización, registrar donaciones/entregas y corregir las propias pendientes o rechazadas | Verificar, rechazar, retirar publicaciones; gestionar equipo u organizaciones |
+
+Un/a moderador/a global (`organizationId` vacío) ve todas las organizaciones. Un editor nunca puede quedar sin organización.
+
+### Cuentas demo
+
+| Perfil | Correo | Contraseña |
 | --- | --- | --- |
-| `registro-valido` | `#1c8678` | La estructura JSON es correcta. No significa que la evidencia sea verdadera. |
-| `registro-invalido` | `#eb7758` | El registro tiene errores de estructura. Corregir el issue y volver a validar. |
-| `verificado` | `#0c6258` | Una persona revisó la evidencia y autorizó su publicación. **Solo esta etiqueta alimenta el portal público.** |
+| Administración | `admin@cuentaclara.ec` | `AdminDemo2026!` |
+| Moderación global | `moderador@cuentaclara.ec` | `ModeradorDemo2026!` |
+| Editor/a · Manabí | `editora@cuentaclara.ec` | `EditorDemo2026!` |
+| Editor/a · Esmeraldas | `editor.esmeraldas@cuentaclara.ec` | `EditorDemo2026!` |
 
-> Solo las personas con permisos de escritura o triage pueden añadir etiquetas a un issue. No compartas esos permisos sin un acuerdo de confianza y un protocolo de revisión.
+La pantalla de acceso ofrece botones de un clic. No escribas contraseñas reales: la autenticación es local y las cuentas semilla son ficticias.
 
-## 3. Ciclo de vida de un registro en modo real
+### Sesión y contraseñas
 
-1. En `assets/js/config.js` debe estar `demoMode: false`.
-2. La organización abre el panel, entra a **Donaciones** o **Entregas**, completa el formulario y pulsa **Abrir borrador en GitHub**.
-3. Se abre una pestaña de GitHub con el issue precargado. La persona debe revisar el texto, confirmar que no contiene datos sensibles y crear el issue.
-4. La acción **Validar registro de Cuenta Clara** se dispara en `opened`, `edited` y `reopened`:
-   - Si la forma no es de registro, no hace nada.
-   - Valida el bloque JSON con `validateRecord`.
-   - Añade o quita `registro-valido` / `registro-invalido`.
-   - Actualiza un único comentario con el marcador `<!-- cuenta-clara:validacion -->`.
-   - En `edited`, si el issue tenía `verificado`, lo retira antes de validar y lo avisa.
-5. Una persona mantenedora revisa la evidencia (véase la lista de verificación) y, si corresponde, añade `verificado`.
-6. El portal consulta `/repos/<owner>/<repo>/issues?labels=verificado&state=all` cada 60 s (solo pestañas visibles; también al volver a la pestaña o en el botón **Actualizar ahora** de Ajustes).
-7. Cerrar un issue verificado **no lo saca** del libro público: la consulta usa `state=all`. Si debe dejar de publicarse, se quita `verificado`. Si se edita, la acción lo quita sola.
+- Las contraseñas se guardan con PBKDF2-SHA256 (120.000 iteraciones) y sal aleatoria; nunca en claro.
+- La sesión vence a las 8 horas o al desactivar la cuenta. Cerrar sesión la elimina.
+- Si se restablece la demo, las cuentas y sesiones vuelven a las cuatro semilla y se pide iniciar sesión otra vez.
+- Los usuarios se almacenan en `localStorage['cuenta-clara:auth:v1']` y la sesión en `cuenta-clara:session:v1`.
 
-### Etiquetar como verificado
+## 3. Gestión de equipo y organizaciones
 
-1. Abre el issue y lee el resumen y el JSON.
-2. Verifica la referencia de evidencia (factura, acta, comprobante) y que coincida monto, fecha, insumos y destino.
-3. Revisa que no haya datos sensibles ni nombres sin consentimiento.
-4. Añade la etiqueta `verificado`. Si detectas un error que no puedes corregir con certeza, deja un comentario pidiendo corrección y no la añadas.
-5. Si el issue se editó después, la etiqueta se habrá retirado; vuelve a revisar antes de añadirla.
+Solo administración ve **Equipo y organizaciones** en la barra lateral.
 
-## 4. Lista de verificación humana
+### Crear una cuenta
 
-Antes de añadir `verificado`, confirma:
+1. Entra en **Equipo y organizaciones → Nuevo usuario**.
+2. Escribe nombre visible, correo, rol, organización y contraseña temporal (mínimo 8 caracteres, con letra y número).
+3. Para editor/a, elige una organización. Para moderación, deja “Todas las organizaciones” si debe moderar globalmente.
+4. La cuenta queda activa de inmediato. Comparte la contraseña por un canal privado; la persona puede cambiarla cuando administración edite la cuenta.
+5. **Editar** permite cambiar nombre, correo, rol, ámbito, activar/desactivar o definir una nueva contraseña. La propia cuenta de administración no puede quitarse el rol ni desactivarse; siempre debe quedar al menos una persona administradora activa.
 
-- [ ] La campaña existe y la organización responsable es la correcta.
-- [ ] El monto o los insumos coinciden con la evidencia.
-- [ ] La fecha es razonable y no posterior al día de la revisión.
-- [ ] La referencia de evidencia es localizable y fue revisada.
-- [ ] El nombre público o alias cuenta con autorización; el anonimato se respetó.
-- [ ] El texto evita datos sensibles: cédula, cuenta bancaria, dirección, teléfono, salud, nombres de menores, firmas o rostros.
-- [ ] La entrega en especie no supera el inventario disponible. En modo real esta comprobación es humana porque el validador del issue no conoce el estado del libro.
-- [ ] No es un issue duplicado.
-- [ ] Si hay una imagen adjunta, está redactada y es pertinente.
+### Organizaciones
 
-## 5. Activación del modo real
+- **Nueva organización:** nombre, iniciales, tipo, base territorial y descripción. El ID se genera desde el nombre.
+- **Editar organización:** cambia los datos visibles de sus campañas y el nombre que ve su equipo.
+- No hay borrado de organizaciones en v0.2 para evitar dejar cuentas o campañas huérfanas.
 
-> Antes de activar el modo real con datos de personas, reemplaza los datos de demostración y acuerda el protocolo de privacidad.
+## 4. Gestión de campañas
 
-1. Reemplaza en `assets/js/seed.js` las organizaciones, campañas, metas, historias, prioridades y centros de acopio de ejemplo por información real autorizada. Cambia los identificadores de campaña si lo necesitas y actualiza las pruebas.
-2. Revisa que los nombres de los centros no digan “ejemplo” y que las direcciones sean las oficiales que la organización quiera publicar.
-3. Crea las etiquetas del repositorio (sección 2).
-4. Cambia `demoMode: true` por `demoMode: false` en `assets/js/config.js`.
-5. Haz commit/push a `main`; espera que Pages termine en verde.
-6. Abre un issue de prueba con el panel, valida que la acción añada `registro-valido`, añade `verificado`, espera hasta 60 s y comprueba que aparezca en el portal público. Luego retíralo o elimínalo si era de prueba.
-7. Verifica que el panel muestre la fuente GitHub y el botón **Actualizar ahora**.
-8. Prueba la edición de un issue verificado y confirma que se retira la etiqueta.
-9. Designa al menos dos mantenedores y documenta quién revisa; no uses cuentas personales para publicar donaciones anónimas.
-10. Define canal de contacto y procedimiento de privacidad.
+**Campañas → Nueva campaña** abre el formulario. Se puede crear como borrador y editar antes de publicar.
 
-Para volver a la demo, cambia `demoMode` a `true` y publica.
+| Estado | Visible en el portal | Acepta movimientos nuevos | Uso |
+| --- | --- | --- | --- |
+| `borrador` | No | No | Trabajo interno antes de publicar |
+| `activa` | Sí | Sí | Campaña en curso |
+| `pausada` | Sí | No | Se detiene la recepción de registros; se conserva el historial |
+| `finalizada` | Sí | No | Cierre histórico y rendición de cuentas |
 
-## 6. Modo demostración y respaldo
+Reglas:
 
-- Los cambios viven en `localStorage['cuenta-clara:demo:v1']`, en el navegador actual. No se comparten entre dispositivos ni se envían a servidores.
-- **Ajustes → Exportar respaldo JSON** descarga un archivo con campañas, organizaciones y las cuatro colecciones, incluidos los pendientes. **Importar respaldo** reemplaza todo el estado local.
-- **Restablecer demo** descarta los cambios y vuelve a los datos de `seed.js`. No se puede deshacer.
-- Si el navegador está en modo privado o bloquea almacenamiento, puede fallar el guardado. El panel muestra el error; exporta antes de cerrar.
-- La sincronización en vivo de la demo usa `BroadcastChannel` y el evento `storage`. Ambas pestañas deben estar en el mismo origen y navegador.
+- Solo una campaña `activa` permite registrar donaciones o entregas.
+- No se puede volver a `borrador` una campaña con movimientos; usar `pausada` o `finalizada`.
+- Solo se puede **eliminar** una campaña sin movimientos. La confirmación es destructiva.
+- Administración puede elegir cualquier organización; editor/a o moderación solo la propia.
+- Los campos editables son título, provincia, zona, organización (solo admin), categoría, tema visual, estado, meta USD, inicio, resumen, historia (párrafos), prioridades (separadas por coma), contexto y centros de acopio.
+- Centros de acopio: una línea por centro con formato `Nombre | Horario | Qué recibe`. Hasta 8 centros.
+- Cada cambio guarda `actualizadoPor` y `actualizadoEn`.
 
-## 7. Actualizar el contenido de ejemplo
+## 5. Registro y moderación
 
-Los textos, cifras y fechas de la demo están en `assets/js/seed.js`. Si cambias su estructura o el significado de las métricas:
+### Ciclo de un movimiento
 
-- Actualiza `tests/cuenta-clara.test.mjs` (las cifras esperadas y los ejemplos).
-- Ejecuta `pnpm test` y `pnpm test:e2e` antes de publicar.
-- Si la página en vivo conserva datos viejos en tu navegador, pulsa **Restablecer demo** o borra la clave `cuenta-clara:demo:v1` en DevTools. Sube `SEED_VERSION` si quieres invalidar almacenamientos anteriores de forma automática; hoy la versión es 1 y no se fuerza el reinicio.
-- Si cambias el esquema JSON, actualiza `validateRecord`, `normalizeIssueRecord`, `encodeIssueBody`, la documentación y las pruebas a la vez.
+1. Una persona editora o administradora crea una donación o entrega desde **Donaciones** o **Entregas**. Queda `pendiente`, `verified: false`, con autoría y primera entrada en la bitácora.
+2. La interfaz de editor/a no muestra botones de verificación; el store también rechaza cualquier intento de moderar sin rol.
+3. Una persona moderadora (de otra cuenta) abre el registro con **Revisar** y verifica la evidencia.
+4. Puede **Verificar y publicar** (si corresponde) o **Devolver con observaciones** (motivo de 5 a 300 caracteres).
+5. Si se devuelve, la persona editora ve la etiqueta **Con observaciones**, abre el detalle, lee el motivo y usa **Corregir y reenviar**. El registro vuelve a `pendiente`, se conserva la bitácora y puede verificarse de nuevo.
+6. Si un registro verificado necesita corrección, moderación usa **Retirar del libro público** con un motivo. El registro pasa a `rechazado`, deja de sumar y puede corregirse.
 
-## 8. Diagnóstico rápido
+**Separación de funciones:** el store bloquea que quien creó un registro lo verifique o modere, incluso si es administración. El intento muestra un error.
+
+### Lista de verificación humana
+
+Antes de pulsar **Verificar y publicar**, confirma:
+
+- [ ] La campaña y la organización responsable son correctas.
+- [ ] El monto o los insumos coinciden con la evidencia declarada.
+- [ ] La fecha es razonable.
+- [ ] La referencia de evidencia es localizable y suficiente.
+- [ ] El nombre público o alias tiene autorización; el anonimato se respetó.
+- [ ] El texto no expone datos sensibles: cédulas, cuentas, direcciones, teléfonos, salud, menores, firmas o rostros.
+- [ ] La entrega en especie no supera el inventario verificado y la de dinero no supera el saldo recaudado.
+- [ ] No es un registro duplicado.
+
+### Bitácora
+
+Cada registro guarda `audit[]` con actor, fecha/hora, acción y detalle. Acciones: creado, editado, reenviado, verificado, rechazado, verificación retirada. La línea de tiempo se ve al final del detalle.
+
+## 6. Inventario, saldo y validaciones
+
+- **Stock:** `recibido verificado − entregado verificado` por insumo y unidad. Al crear, editar o verificar una entrega en especie se comprueba que la cantidad no supere lo disponible.
+- **Dinero:** `saldo = recaudado verificado − entregado verificado`. Una entrega de dinero que supere el saldo se rechaza al crearla o verificarla.
+- Un registro pendiente o rechazado **no** afecta stock, saldo ni totales públicos.
+- Si se retira la verificación de un ingreso, los totales bajan; si se retira una entrega, el saldo sube. Las validaciones de stock/saldo se vuelven a evaluar al verificar cualquier movimiento pendiente.
+
+## 7. Respaldo, importación y restablecimiento
+
+- **Ajustes → Exportar respaldo JSON** (solo administración): incluye campañas, organizaciones y las cuatro colecciones con sus estados y auditoría. **No incluye usuarios, hashes de contraseña ni sesión.**
+- **Importar respaldo:** valida que sea v2 y reemplaza los datos; las cuentas locales permanecen. Si el archivo referencia organizaciones que no existen, las cuentas pueden quedar sin ámbito válido. Importa solo respaldos propios y confiables.
+- **Restablecer demo:** descarta datos, campañas y organizaciones editadas, reinicia las cuentas demo y cierra la sesión. Redirige a `acceso.html?reset=1`.
+- El almacenamiento local es por navegador y origen. Exporta antes de limpiar el navegador. La demo no sincroniza entre dispositivos.
+
+## 8. Modo GitHub heredado (solo lectura)
+
+El portal puede leer un libro publicado con issues verificados de GitHub cuando `demoMode: false`. En v0.2 ese modo es de **solo lectura** para el libro; la gestión de campañas, equipo y moderación v0.2 no se escribe en GitHub y el store local bloquea esas operaciones.
+
+Para el flujo heredado:
+
+1. Se abre un issue con JSON `cuenta-clara/v1`; la acción `validate-record.yml` añade `registro-valido` / `registro-invalido`.
+2. Una persona mantenedora revisa y añade `verificado`.
+3. El portal consulta `issues?labels=verificado&state=all` cada 60 s, con ETag y caché.
+4. Si un issue verificado se edita, la acción retira `verificado`.
+5. Los issues son públicos: nunca incluyas datos sensibles. Las etiquetas `registro-valido`, `registro-invalido` y `verificado` deben existir en el repositorio.
+
+No uses este modo como sustituto del backend v0.2 real. La ruta de producción está en la sección 9.
+
+## 9. Producción: qué falta y cómo seguir
+
+Antes de operar con personas y organizaciones reales:
+
+1. **Proveedor de identidad** (Supabase Auth u OIDC) con sesiones emitidas y verificadas en servidor, recuperación de cuenta y verificación de correo.
+2. **Base de datos Postgres + RLS** con `organization_members(organization_id, user_id, role)`. Trasladar a políticas y RPC las reglas de `auth.js` y `store.js`.
+3. **Separación de funciones en servidor:** constraint/trigger que impida verificar un registro propio y control de ediciones.
+4. **Adjuntos de evidencia** en almacenamiento privado, con redacción y enlaces firmados. No guardar imágenes sensibles en JSON público.
+5. **Auditoría append-only** y respaldo de base de datos.
+6. **Realtime / WebSocket** para actualizaciones en vivo entre dispositivos.
+7. **Política de privacidad**, retención, responsables y revisión legal (LOPDP).
+8. **Pruebas con una organización real** antes del lanzamiento.
+
+## 10. Diagnóstico rápido
 
 | Síntoma | Qué revisar |
 | --- | --- |
-| El sitio muestra 404 | El workflow de Pages debe estar en verde y Pages con origen GitHub Actions. Prueba la URL con barra final. |
-| “No se pudo consultar GitHub” | API caída o límite de tasa. El portal muestra la última copia si existe. En Ajustes pulsa **Actualizar ahora** más tarde. |
-| Un issue verificado no aparece | Debe tener el JSON entre los marcadores exactos, pasar `validateRecord`, tener la etiqueta `verificado` y no ser un pull request. El sondeo puede tardar hasta 60 s. |
-| El bot marcó inválido un registro | Lee el comentario automático, corrige los campos y guarda. Se volverá a validar. |
-| El panel no recuerda cambios | Estás en demo con almacenamiento bloqueado, en otro navegador/perfil o con la demo restablecida. Exporta el respaldo. |
-| Una entrega en especie no se puede verificar | La cantidad supera el stock verificado. Corrige la recepción o la salida antes de verificarla. |
-| Los totales no lucen como esperaba | Revisa qué registros están verificados; los pendientes no suman. Usa el libro público y el CSV para conciliar. |
+| No puedo entrar | ¿Correo y contraseña demo correctos? ¿Mayúsculas? ¿La cuenta está activa? Tras restablecer demo, usa una cuenta semilla. |
+| El panel me devuelve al login | La sesión expiró (8 h) o se cerró en otra pestaña. Inicia sesión otra vez. |
+| No veo campañas de otra organización | Es el comportamiento esperado de `scopeStateForUser`. Administración y moderación global ven todo. |
+| No aparece el botón de verificar | Puede ser tu propio registro, tu rol es editor/a, el registro no está pendiente o ya está verificado. |
+| Un registro con observaciones no es visible en el portal | Correcto: no está verificado. Corrige y reenvía; otra persona debe verificar. |
+| No se puede guardar una campaña como borrador | Si ya tiene movimientos, usa `pausada` o `finalizada`. |
+| No se puede publicar una campaña | ¿Tu rol tiene ámbito sobre esa organización? ¿El formulario tiene título, provincia, zona, categoría, resumen y meta? |
+| Error de stock o saldo | La entrega supera el inventario verificado o el saldo recaudado. Corrige cantidad/monto o revisa primero los ingresos. |
+| El sitio muestra datos viejos | ¿El workflow de Pages terminó en verde? ¿Ocultas una campaña en borrador? Recarga sin caché. |
+| Quiero empezar de cero | Cierra sesión y vuelve a entrar, o usa **Ajustes → Restablecer demo** como administración. |
 
-## 9. No hacer
+## 11. No hacer
 
-- No publiques números de cuenta, cédulas, direcciones ni evidencia sin redactar en un issue.
-- No añadas `verificado` sin revisar la evidencia y el consentimiento.
-- No uses el modo demo para gestionar una recaudación real ni lo presentes como si tuviera autenticación.
-- No presentes los datos de ejemplo como cifras reales de El Niño 2026 ni de ninguna emergencia.
-- No des permisos de escritura a personas sin acuerdo de confidencialidad y responsabilidades claras.
+- No uses cuentas, contraseñas ni datos personales reales en esta demo local.
+- No añadas `verificado` a un registro cuya evidencia o consentimiento no hayas revisado.
+- No intentes operar v0.2 con `demoMode: false` como si el backend estuviera conectado.
+- No presentes las cifras ficticias como datos oficiales de El Niño 2026 ni de una emergencia real.
+- No compartas enlaces de campañas en borrador: no son públicos y devuelven “no encontrada”.

@@ -9,6 +9,9 @@ import {
   validateRecord, parseIssueBody, encodeIssueBody, buildIssueDraft, ledgerFromIssues, normalizeIssueRecord, loadVerifiedLedger
 } from '../assets/js/github.js';
 
+import * as auth from '../assets/js/auth.js';
+import * as store from '../assets/js/store.js';
+
 const TODAY = '2026-12-26';
 const validMoney = {
   esquema: 'cuenta-clara/v1', tipo: 'donacion_monetaria', campana: 'manabi-agua', fecha: '2026-12-20',
@@ -276,4 +279,167 @@ test('loadVerifiedLedger reporta errores si no existe caché', async () => {
     () => loadVerifiedLedger({ owner: 'acme', name: 'demo', label: 'verificado', fetchImpl, storage }),
     /limitó temporalmente/
   );
+});
+
+
+/* ---------- v0.2: autenticación, roles, alcance y gestión ---------- */
+
+class MemoryStorage {
+  constructor() { this.map = new Map(); }
+  getItem(key) { return this.map.has(key) ? this.map.get(key) : null; }
+  setItem(key, value) { this.map.set(key, String(value)); }
+  removeItem(key) { this.map.delete(key); }
+  clear() { this.map.clear(); }
+}
+
+function useMemoryStorage() {
+  const memory = new MemoryStorage();
+  Object.defineProperty(globalThis, 'localStorage', { value: memory, configurable: true });
+  return memory;
+}
+
+test('auth v0.2: PBKDF2 con sal aleatoria y permisos finos', async () => {
+  const first = await auth.hashPassword('ClaveSegura2026', '00112233445566778899aabbccddeeff', 1000);
+  const again = await auth.hashPassword('ClaveSegura2026', '00112233445566778899aabbccddeeff', 1000);
+  const other = await auth.hashPassword('ClaveSegura2026', 'ffeeddccbbaa99887766554433221100', 1000);
+  assert.equal(first, again);
+  assert.notEqual(first, other);
+  assert.equal(first.length, 64);
+  assert.match(auth.validatePassword('corta'), /8 caracteres/);
+  assert.equal(auth.validatePassword('ClaveSegura2026'), '');
+
+  const campaign = { id: 'c1', organizacionId: 'org-a', estado: 'activa' };
+  const admin = { id: 'u-admin', role: 'admin', organizationId: null };
+  const moderator = { id: 'u-mod', role: 'moderator', organizationId: null };
+  const editor = { id: 'u-ed', role: 'editor', organizationId: 'org-a' };
+  const otherEditor = { id: 'u-other', role: 'editor', organizationId: 'org-b' };
+  const ownRecord = { id: 'r1', createdBy: 'u-mod', verified: false, reviewStatus: 'pendiente' };
+  const editorRecord = { id: 'r2', createdBy: 'u-ed', verified: false, reviewStatus: 'pendiente' };
+
+  assert.equal(auth.canCreateRecord(editor, campaign), true);
+  assert.equal(auth.canCreateRecord(otherEditor, campaign), false);
+  assert.equal(auth.canCreateRecord(admin, { ...campaign, estado: 'borrador' }), false);
+  assert.equal(auth.canVerifyRecord(moderator, ownRecord, campaign), false);
+  assert.equal(auth.canVerifyRecord(moderator, editorRecord, campaign), true);
+  assert.equal(auth.canVerifyRecord(admin, { ...editorRecord, createdBy: 'u-admin' }, campaign), false);
+  assert.equal(auth.canModerateCampaign(editor, campaign), false);
+  assert.equal(auth.canEditRecord(editor, editorRecord, campaign), true);
+  assert.equal(auth.canEditRecord(editor, { ...editorRecord, verified: true, reviewStatus: 'verificado' }, campaign), false);
+  assert.equal(auth.canEditRecord(otherEditor, editorRecord, campaign), false);
+  assert.equal(auth.canEditCampaign(moderator, campaign), false);
+  assert.equal(auth.canEditCampaign({ id: 'u-mod', role: 'moderator', organizationId: 'org-a' }, campaign), true);
+
+  const scoped = auth.scopeStateForUser({
+    campaigns: [campaign, { id: 'c2', organizacionId: 'org-b', estado: 'activa' }],
+    organizations: [{ id: 'org-a' }, { id: 'org-b' }],
+    moneyDonations: [{ id: 'd1', campaignId: 'c1' }, { id: 'd2', campaignId: 'c2' }],
+    inKindDonations: [], moneyDeliveries: [], inKindDeliveries: []
+  }, editor);
+  assert.equal(scoped.campaigns.length, 1);
+  assert.equal(scoped.organizations.length, 1);
+  assert.equal(scoped.moneyDonations.length, 1);
+  assert.equal(scoped.moneyDonations[0].id, 'd1');
+  assert.equal(auth.scopeStateForUser({ campaigns: [campaign], organizations: [], moneyDonations: [], inKindDonations: [], moneyDeliveries: [], inKindDeliveries: [] }, admin).campaigns.length, 1);
+});
+
+test('auth v0.2: login, sesión, alta y cambio de rol con protecciones', async () => {
+  useMemoryStorage();
+  await auth.resetAuthDemo();
+  await auth.initAuth();
+  assert.equal(auth.getCurrentUser(), null);
+  await assert.rejects(() => auth.login('admin@cuentaclara.ec', 'incorrecta'), /Correo o contraseña incorrectos/);
+  const admin = await auth.login('admin@cuentaclara.ec', 'AdminDemo2026!');
+  assert.equal(admin.role, 'admin');
+  assert.equal(auth.listUsers().length, 4);
+  assert.equal(JSON.stringify(auth.listUsers()).includes('passwordHash'), false);
+
+  const created = await auth.createUser({ name: 'Nueva Editora', email: 'nueva@cuentaclara.ec', password: 'NuevaClave2026', role: 'editor', organizationId: 'raiz-costera' });
+  assert.equal(created.role, 'editor');
+  await assert.rejects(() => auth.createUser({ name: 'Duplicada', email: 'nueva@cuentaclara.ec', password: 'NuevaClave2026', role: 'editor', organizationId: 'raiz-costera' }), /Ya existe/);
+  await assert.rejects(() => auth.createUser({ name: 'Malo', email: 'mal@cuentaclara.ec', password: 'corta', role: 'editor', organizationId: 'raiz-costera' }), /8 caracteres/);
+  await assert.rejects(() => auth.updateUser(created.id, { role: 'editor', organizationId: '' }), /organización/);
+  await assert.rejects(() => auth.updateUser('usr-admin', { role: 'editor', organizationId: 'raiz-costera' }), /No puedes quitarte/);
+
+  await auth.updateUser(created.id, { role: 'moderator', organizationId: null });
+  auth.logout();
+  assert.equal(auth.getCurrentUser(), null);
+  const mod = await auth.login('nueva@cuentaclara.ec', 'NuevaClave2026');
+  assert.equal(mod.role, 'moderator');
+  assert.equal(mod.organizationId, null);
+  await auth.updateUser(created.id, { active: false }).catch((error) => { assert.match(error.message, /Solo la administración/); });
+  await auth.updateUser('usr-editor', { active: false }).catch((error) => { assert.match(error.message, /Solo la administración/); });
+  await auth.resetAuthDemo();
+  assert.equal(auth.getCurrentUser(), null);
+  delete globalThis.localStorage;
+});
+
+test('store v0.2: editor registra, moderador decide, auditoría y campañas editables', async () => {
+  useMemoryStorage();
+  await auth.initAuth();
+  await auth.login('editora@cuentaclara.ec', 'EditorDemo2026!');
+  await store.initStore();
+  assert.equal(store.getState().campaigns.length, 4);
+
+  await assert.rejects(async () => store.addMoneyDonation({ campaignId: 'esmeraldas-abrigo', anonymous: false, donor: 'No permitido', amount: 10, method: 'Transferencia', message: '' }), /permiso/);
+  const donation = store.addMoneyDonation({ campaignId: 'manabi-agua', anonymous: false, donor: 'Prueba unitaria', amount: 50, method: 'Transferencia', message: 'Aporte de prueba.' });
+  assert.equal(donation.reviewStatus, 'pendiente');
+  assert.equal(donation.createdBy, 'usr-editor');
+  assert.equal(donation.audit.at(-1).action, 'created');
+  assert.equal(store.getState().moneyDonations.filter((record) => record.id === donation.id).length, 1);
+  await assert.rejects(async () => store.moderateRecord('moneyDonations', donation.id, 'verify'), /no permite moderar/);
+  const edited = store.updateRecord('moneyDonations', donation.id, { campaignId: 'manabi-agua', anonymous: false, donor: 'Prueba unitaria', amount: 75, method: 'Transferencia', message: 'Aporte corregido.', date: donation.date });
+  assert.equal(edited.amount, 75);
+  assert.equal(edited.audit.at(-1).action, 'edited');
+  await assert.rejects(async () => store.saveOrganization({ nombre: 'No permitida', initials: 'NP' }), /Solo la administración/);
+
+  const draft = store.saveCampaign({ titulo: 'Campaña de prueba unitaria', provincia: 'Manabí', zona: 'Zona de prueba', organizacionId: 'esmeraldas-abrigo', categoria: 'Alimentos', tema: 'hoja', estado: 'borrador', metaUsd: 1000, inicio: '2026-12-27', resumen: 'Una campaña creada para probar el store v0.2.', historia: 'Historia de prueba.', prioridades: 'Alimentos', contexto: 'Prueba', centros: 'Centro de prueba | Diario | Alimentos' }, {});
+  assert.equal(draft.estado, 'borrador');
+  assert.equal(draft.organizacionId, 'raiz-costera');
+  await assert.rejects(async () => store.addMoneyDonation({ campaignId: draft.id, anonymous: true, amount: 10, method: 'Transferencia', message: '', date: '2026-12-27' }), /permiso|no existe|no permite/);
+  const published = store.saveCampaign({ titulo: draft.titulo, provincia: draft.provincia, zona: draft.zona, categoria: draft.categoria, tema: draft.tema, estado: 'activa', metaUsd: 1000, inicio: draft.inicio, resumen: draft.resumen, historia: draft.historia, prioridades: 'Alimentos', contexto: 'Prueba', centros: 'Centro de prueba | Diario | Alimentos' }, { id: draft.id });
+  assert.equal(published.estado, 'activa');
+  const inDraft = store.addMoneyDonation({ campaignId: draft.id, anonymous: true, amount: 10, method: 'Transferencia', message: '', date: '2026-12-27' });
+  assert.equal(inDraft.reviewStatus, 'pendiente');
+  assert.throws(() => store.deleteCampaign(draft.id), /movimientos/);
+
+  auth.logout();
+  await auth.login('moderador@cuentaclara.ec', 'ModeradorDemo2026!');
+  const verified = store.moderateRecord('moneyDonations', donation.id, 'verify');
+  assert.equal(verified.verified, true);
+  assert.equal(verified.verifiedBy, 'usr-moderator');
+  assert.equal(verified.audit.at(-1).action, 'verified');
+  assert.ok(store.getState().moneyDonations.find((record) => record.id === donation.id));
+  const rejected = store.moderateRecord('moneyDonations', donation.id, 'reject', 'Motivo de prueba suficientemente largo.');
+  assert.equal(rejected.verified, false);
+  assert.equal(rejected.reviewStatus, 'rechazado');
+  assert.equal(rejected.audit.at(-1).action, 'verification_withdrawn');
+
+  auth.logout();
+  await auth.login('editora@cuentaclara.ec', 'EditorDemo2026!');
+  assert.throws(() => store.exportBackup(), /Solo la administración/);
+  const inKind = store.addInKindDonation({ campaignId: 'manabi-agua', anonymous: true, items: [{ name: 'Kits de higiene', qty: 5, unit: 'kits' }], date: '2026-12-27' });
+  assert.equal(inKind.reviewStatus, 'pendiente');
+  assert.throws(() => store.addInKindDelivery({ campaignId: 'manabi-agua', title: 'Salida excesiva de prueba', destination: 'Portoviejo', evidenceText: 'Acta de prueba E2E.', reference: 'TEST-STOCK', items: [{ name: 'Kits de higiene', qty: 9999, unit: 'kits' }], date: '2026-12-27' }), /No hay inventario suficiente/);
+  assert.throws(() => store.addMoneyDelivery({ campaignId: 'manabi-agua', title: 'Entrega excesiva de prueba', destination: 'Portoviejo', description: 'Compra de prueba que supera el saldo.', amount: 999999, evidenceText: 'Evidencia de prueba.', reference: 'TEST-FONDOS', date: '2026-12-27' }), /saldo disponible/);
+  const out = store.addInKindDelivery({ campaignId: 'manabi-agua', title: 'Salida de prueba unitaria', destination: 'Portoviejo', evidenceText: 'Acta de prueba suficientemente descriptiva.', reference: 'TEST-OUT', items: [{ name: 'Kits de higiene', qty: 2, unit: 'kits' }], date: '2026-12-27' });
+  const moneyOut = store.addMoneyDelivery({ campaignId: 'manabi-agua', title: 'Gasto de prueba unitaria', destination: 'Portoviejo', description: 'Gasto pequeño de prueba con evidencia declarada.', amount: 10, evidenceText: 'Factura de prueba unitaria.', reference: 'TEST-GASTO', date: '2026-12-27' });
+  assert.equal(moneyOut.reviewStatus, 'pendiente');
+
+  auth.logout();
+  await auth.login('moderador@cuentaclara.ec', 'ModeradorDemo2026!');
+  store.moderateRecord('inKindDonations', inKind.id, 'verify');
+  store.moderateRecord('inKindDeliveries', out.id, 'verify');
+  store.moderateRecord('moneyDeliveries', moneyOut.id, 'verify');
+  const inventory = inventoryForCampaign(store.getState(), 'manabi-agua');
+  assert.equal(inventory.find((item) => item.name === 'Kits de higiene').available, 73);
+
+  auth.logout();
+  await auth.login('admin@cuentaclara.ec', 'AdminDemo2026!');
+  const own = store.addMoneyDonation({ campaignId: 'manabi-agua', anonymous: true, amount: 10, method: 'Transferencia', message: '', date: '2026-12-27' });
+  assert.throws(() => store.moderateRecord('moneyDonations', own.id, 'verify'), /mismo creaste/);
+  assert.match(store.exportBackup(), /"version": 2/);
+
+  await auth.resetAuthDemo();
+  await store.resetDemo();
+  delete globalThis.localStorage;
 });

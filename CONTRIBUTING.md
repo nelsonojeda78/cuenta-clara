@@ -6,6 +6,7 @@ Gracias por querer mejorar la transparencia de la ayuda solidaria. Este proyecto
 
 - Revisa los [issues](https://github.com/nelsonojeda78/cuenta-clara/issues) y la [hoja de ruta](docs/roadmap.md).
 - Para cambios grandes, abre primero un issue que explique el problema y el enfoque propuesto.
+- Si tu cambio toca autenticación, roles, moderación o campañas, revisa los permisos en `assets/js/auth.js` y en `assets/js/store.js`, y añade pruebas unitarias o E2E para el flujo. No uses contraseñas ni datos reales: las cuentas demo son ficticias.
 - No publiques datos personales reales de donantes, personas afectadas o evidencias en issues, pull requests ni pruebas. Usa datos ficticios como los de `seed.js`.
 - Si encuentras una vulnerabilidad, no la publiques en un issue abierto: usa el reporte privado de seguridad del repositorio.
 

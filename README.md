@@ -2,67 +2,94 @@
   <img src="assets/img/favicon.svg" alt="Cuenta Clara" width="76" height="76">
   <h1>Cuenta Clara</h1>
   <p><strong>La ayuda se ve. La confianza se queda.</strong></p>
-  <p>Transparencia en tiempo real para campañas de ayuda solidaria en Ecuador.</p>
+  <p>Transparencia y moderación para campañas de ayuda solidaria en Ecuador.</p>
   <p>
     <a href="https://nelsonojeda78.github.io/cuenta-clara/"><img alt="Sitio en GitHub Pages" src="https://img.shields.io/badge/sitio%20en%20vivo-GitHub%20Pages-0c6258?style=for-the-badge"></a>
     <a href="https://github.com/nelsonojeda78/cuenta-clara/actions/workflows/pages.yml"><img alt="Publicación" src="https://img.shields.io/github/actions/workflow/status/nelsonojeda78/cuenta-clara/pages.yml?branch=main&label=publicaci%C3%B3n&style=for-the-badge"></a>
-    <a href="LICENSE"><img alt="Licencia MIT" src="https://img.shields.io/badge/licencia-MIT-f6c86a?style=for-the-badge"></a>
+    <img alt="Versión" src="https://img.shields.io/badge/versi%C3%B3n-v0.2.0-f6c86a?style=for-the-badge">
+    <a href="LICENSE"><img alt="Licencia MIT" src="https://img.shields.io/badge/licencia-MIT-0c6258?style=for-the-badge"></a>
   </p>
 </div>
 
 > [!IMPORTANT]
-> **Prototipo de demostración.** Las campañas, organizaciones, donantes, montos y evidencias publicadas en este repositorio son **ficticios**. El sitio no procesa pagos ni recibe donaciones reales. El objetivo es entregar una base funcional y verificable para que organizaciones y colectivos la adapten a sus campañas reales.
+> **Prototipo de demostración.** Las campañas, organizaciones, cuentas, donantes, montos y evidencias de este repositorio son **ficticios**. El sitio no procesa pagos ni recibe donaciones reales. La autenticación v0.2 es **local al navegador** (PBKDF2 + sesión): sirve para validar roles y flujos, no es todavía una frontera de seguridad de producción.
 
-## ¿Qué es?
+## Novedades v0.2 · acceso, campañas y moderación
 
-**Cuenta Clara** es una plataforma abierta para que organizaciones sociales y colectivos ciudadanos registren donaciones monetarias y en especie, controlen su inventario y publiquen, con evidencia y prueba social, lo recaudado y lo entregado a las personas afectadas por una emergencia.
+La v0.2 convierte el panel en un espacio de trabajo con identidad y responsabilidades:
 
-El prototipo parte del escenario de la respuesta solidaria en la costa ecuatoriana (Manabí, Esmeraldas, Guayas y El Oro). Las cuatro campañas y sus cifras son datos de ejemplo creados para probar la experiencia completa; **no son cifras oficiales ni recaudaciones reales**.
+- **Acceso con cuentas y sesión:** pantalla de login en [`acceso.html`](acceso.html), contraseñas con PBKDF2-SHA256 y sal aleatoria, sesión de 8 horas y cierre de sesión. El panel redirige al login cuando no hay sesión.
+- **Tres roles:** administración, moderación y editor/a. Cada acción del store también valida el rol, no solo la interfaz.
+- **Alcance por organización:** editores y moderadores solo ven sus campañas, movimientos y equipo. Administración y moderación global acompañan a todas las organizaciones.
+- **Gestión de campañas desde el panel:** crear, editar, previsualizar como borrador, publicar, pausar, finalizar y eliminar borradores sin movimientos. Se editan título, historia, prioridades, meta, tema visual, centros de acopio y estado.
+- **Equipo y organizaciones:** administración crea cuentas, asigna roles y ámbito, activa/desactiva, cambia contraseñas y gestiona organizaciones.
+- **Moderación real:** verificar y publicar, devolver con observaciones, corregir y reenviar, retirar una verificación. **Nadie puede verificar un registro que creó**.
+- **Bitácora de auditoría:** cada registro guarda quién lo creó, quién lo revisó, cuándo y por qué; la línea de tiempo es visible desde el detalle.
+- **Controles de integridad:** una entrega en especie no puede superar el stock verificado y una entrega de dinero no puede superar el saldo recaudado disponible.
+- **Campañas con ciclo de vida:** `borrador` → `activa` → `pausada` / `finalizada`. Los borradores no aparecen en el portal ni admiten movimientos; pausadas y finalizadas siguen visibles para rendir cuentas.
 
-| Portal público | Panel de gestión |
+### Cuentas de demostración
+
+En la pantalla de acceso hay botones de un clic para cada perfil. También puedes escribir las credenciales:
+
+| Perfil | Correo | Contraseña | Alcance |
+| --- | --- | --- | --- |
+| Administración | `admin@cuentaclara.ec` | `AdminDemo2026!` | Todo: equipo, organizaciones, campañas y moderación |
+| Moderación global | `moderador@cuentaclara.ec` | `ModeradorDemo2026!` | Revisa y publica registros de todas las organizaciones |
+| Editor/a · Manabí | `editora@cuentaclara.ec` | `EditorDemo2026!` | Solo campañas y registros de Red Raíz Costera |
+| Editor/a · Esmeraldas | `editor.esmeraldas@cuentaclara.ec` | `EditorDemo2026!` | Solo campañas y registros de Juntanza Esmeraldas |
+
+> Estas cuentas son datos de demostración. No uses contraseñas reales ni reutilices estas credenciales fuera de la demo. En producción se debe conectar un proveedor de identidad y una base de datos con permisos por organización (ver [estado de producción](#estado-de-producción-y-qué-falta-para-operar)).
+
+### Capturas
+
+| Acceso y roles | Panel de administración |
 | --- | --- |
-| ![Portada de Cuenta Clara](docs/capturas/inicio.png) | ![Panel de gestión](docs/capturas/panel.png) |
-| ![Libro abierto](docs/capturas/transparencia.png) | ![Detalle de campaña](docs/capturas/campana.png) |
+| ![Acceso](docs/capturas/acceso.png) | ![Panel](docs/capturas/panel.png) |
+| **Gestión de campañas** | **Equipo y organizaciones** |
+| ![Campañas](docs/capturas/campanas.png) | ![Equipo](docs/capturas/equipo.png) |
+| **Libro abierto** | **Detalle de campaña** |
+| ![Transparencia](docs/capturas/transparencia.png) | ![Campaña](docs/capturas/campana.png) |
 
 **Sitio publicado:** [nelsonojeda78.github.io/cuenta-clara](https://nelsonojeda78.github.io/cuenta-clara/)
 
-## Lo que ya funciona
+**Acceso al panel:** [nelsonojeda78.github.io/cuenta-clara/acceso.html](https://nelsonojeda78.github.io/cuenta-clara/acceso.html)
+
+## Qué incluye
 
 ### Portal público
 
-- **Inicio:** narrativa de transparencia, cifras verificadas, campañas activas con filtro por provincia, flujo de ayuda, radiografía del libro, vitrina de donantes y llamado a organizaciones.
-- **Libro abierto:** los 83 movimientos verificados de la demo, con filtros por tipo, campaña y texto; evidencia consultable en un diálogo; donantes anónimos protegidos; exportación CSV; carga incremental.
-- **Detalle de campaña:** historia, prioridades, avance de meta, saldo por ejecutar, últimos movimientos, entregas con evidencia, inventario disponible y puntos de acopio (marcados como ejemplo).
-- **Compartir y descargar:** enlace copiable en escritorio, Web Share en dispositivos táctiles y reporte JSON por campaña.
-- **Diseño responsive, accesible y sin framework:** HTML semántico, foco visible, modales nativos, etiquetas ARIA, movimiento reducido y contraste cuidado.
+- **Inicio:** cifras verificadas, campañas publicadas con filtro por provincia, flujo de ayuda, radiografía del libro, vitrina de donantes y llamado a organizaciones.
+- **Libro abierto:** movimientos verificados de la demo con filtros por tipo, campaña y texto; evidencia en diálogo; donantes anónimos protegidos; exportación CSV; carga incremental.
+- **Detalle de campaña:** historia, prioridades, meta, saldo por ejecutar, últimos movimientos, entregas con evidencia, inventario y centros de acopio. Refleja si una campaña está activa, pausada o finalizada.
+- **Prueba social:** nombres o alias solo con consentimiento; donantes anónimos como “Una mano solidaria”.
+- **Diseño responsive y accesible:** HTML semántico, foco visible, modales nativos, etiquetas ARIA, movimiento reducido y contraste verificado con axe-core.
 
 ### Panel de gestión
 
-- **Resumen:** KPI de recaudado, entregado, saldo y comunidad; avance por campaña; bandeja de pendientes; actividad reciente; rotación de insumos.
-- **Donaciones:** registro de aportes monetarios y en especie; alias o anonimato; pestañas, búsqueda, filtro por campaña, detalle y verificación humana.
-- **Entregas:** salidas de dinero y de insumos; concepto, destino, evidencia y referencia; el sistema impide entregar más insumos de los disponibles.
-- **Inventario:** existencias calculadas automáticamente desde donaciones y entregas en especie verificadas, con semáforos de disponibilidad.
-- **Campañas:** avance por campaña, enlace público y copia del enlace.
-- **Ajustes:** exportar/importar respaldo JSON, restablecer la demo, estado de los datos, enlaces a documentación y conexión con GitHub.
+- **Resumen:** KPI de recaudado, entregado, saldo y comunidad; avance por campaña; bandeja de pendientes; alertas de registros con observaciones; actividad reciente; rotación de insumos.
+- **Donaciones y entregas:** alta, edición mientras están pendientes o con observaciones, verificación, rechazo y retiro de publicación. Filtros, búsqueda, paginación y detalle con bitácora.
+- **Inventario:** calculado con donaciones y entregas en especie verificadas; bloquea sobrestock.
+- **Campañas:** CRUD desde la interfaz con borradores privados, estados y centros de acopio.
+- **Equipo y organizaciones:** administración de cuentas, roles, ámbito, contraseñas y organizaciones.
+- **Ajustes:** respaldo/importación JSON (solo administración), restablecimiento de la demo, salud de datos y documentación.
 
-### Libro real sobre GitHub (modo producción)
+### Flujo de moderación (demo local)
 
-El mismo portal puede leer un libro real sin servidor propio:
+1. Una persona **editora** crea un movimiento para su organización. Queda `pendiente` y no suma en el portal.
+2. Una persona **moderadora** de otra cuenta lo abre, revisa la evidencia y puede **verificar y publicar** o **devolver con observaciones**.
+3. Si lo devuelve, el editor ve el motivo, pulsa **Corregir y reenviar** y el registro vuelve a `pendiente`. El cambio conserva la bitácora.
+4. Al verificar, el registro pasa a `verificado`, se actualizan totales y vitrina, y el portal público se sincroniza.
+5. Moderación también puede **retirar la verificación** de un registro ya publicado, indicando el motivo.
 
-1. El panel arma un **issue** con un registro JSON estructurado y lo abre en GitHub para confirmación.
-2. Una acción de GitHub valida la estructura (no la veracidad) y agrega `registro-valido` o `registro-invalido`.
-3. Una persona mantenedora revisa la evidencia y solo entonces agrega la etiqueta `verificado`.
-4. El portal consulta cada 60 segundos esos issues (con ETag y caché local) y recalcula todo.
-5. Si un issue verificado se edita, la acción **retira `verificado`** automáticamente para forzar una nueva revisión.
-
-> En el modo GitHub la publicación es **casi en tiempo real**: la verificación humana es deliberada y la actualización ocurre por sondeo. El modo demo sincroniza al instante entre pestañas del mismo navegador con `BroadcastChannel` y `storage`.
+**Regla de separación:** el store rechaza que una persona verifique o modere un registro que ella misma creó.
 
 ## Probar en local
 
 Requisitos: Node.js 22 o superior y un navegador moderno. No hay paso de compilación ni dependencias de ejecución.
 
 ```bash
-pnpm install          # solo instala playwright-core para la prueba E2E
+pnpm install          # instala playwright-core y axe-core para las pruebas
 pnpm serve            # http://127.0.0.1:8765
 ```
 
@@ -77,58 +104,63 @@ node scripts/serve.mjs
 Abre:
 
 - [http://127.0.0.1:8765/index.html](http://127.0.0.1:8765/index.html) — portal público.
-- [http://127.0.0.1:8765/panel.html#resumen](http://127.0.0.1:8765/panel.html#resumen) — panel de gestión.
+- [http://127.0.0.1:8765/acceso.html](http://127.0.0.1:8765/acceso.html) — inicio de sesión.
+- [http://127.0.0.1:8765/panel.html#resumen](http://127.0.0.1:8765/panel.html#resumen) — panel (redirige al acceso si no hay sesión).
 
-### Recorrido sugerido para evaluar la demo
+### Recorrido sugerido
 
-1. Entra al panel con **Registrar donación**. Guarda un aporte de prueba: verás que queda **Por verificar** y que las cifras públicas no cambian.
-2. Abre el portal público en otra pestaña. Pulsa **Revisar** en la bandeja de pendientes y luego **Verificar y publicar**. La otra pestaña se actualiza sin recargar.
-3. Registra una donación en especie desde **Inventario → Registrar entrada** y verifica el aumento de stock.
-4. Intenta una salida mayor al stock disponible: el sistema muestra el error y no la guarda. Con una cantidad válida y verificada, el stock baja.
-5. En **Ajustes**, exporta el respaldo JSON. Prueba **Restablecer demo** para volver a las cifras iniciales.
+1. Entra con **Administración** desde la pantalla de acceso.
+2. En **Equipo y organizaciones**, crea una persona editora para una organización.
+3. Crea una campaña en **Campañas**: se guarda como borrador privado, no aparece en el portal y no admite movimientos. Edítala y cámbiala a **Activa** para publicarla.
+4. Cierra sesión y entra con la nueva cuenta editora: solo verás su organización. Registra una donación; quedará **Por verificar**.
+5. Cierra sesión y entra con **Moderación**. Rechaza el registro con una observación; luego vuelve a la cuenta editora, corrige y reenvía. Finalmente, verifica desde moderación y comprueba cómo se actualiza el portal público en otra pestaña.
+6. Prueba una salida de inventario mayor al stock disponible: el sistema la impide. Con una cantidad válida y verificada, el stock baja.
+7. En **Ajustes**, exporta el respaldo JSON o restablece la demo (esto también reinicia las cuentas locales).
 
 ## Pruebas
 
 ```bash
-pnpm test             # 14 pruebas unitarias con node:test
+pnpm test             # 17 pruebas unitarias con node:test
 pnpm test:e2e         # prueba de navegador con Edge/Chrome
 ```
 
-La prueba E2E usa `playwright-core` y busca Microsoft Edge o Google Chrome instalado. Si tu navegador está en otra ruta:
+La prueba E2E usa `playwright-core` y `axe-core`; busca Microsoft Edge o Google Chrome instalado. Si tu navegador está en otra ruta:
 
 ```bash
 BROWSER_PATH="/ruta/al/chrome" pnpm test:e2e
 ```
 
-Cubre: portada y filtros, libro y CSV, campaña y evidencia, alta/verificación de una donación monetaria, sincronización en vivo, inventario, error de sobrestock, entrega en especie, respaldo, secciones del panel, navegación móvil y ausencia de desbordamiento horizontal. Además ejecuta **axe-core** en las 9 vistas principales y exige cero violaciones automatizadas de accesibilidad.
+Cubre **11 grupos**: portada y filtros públicos, libro/CSV, detalle de campaña, guardia de sesión y login, equipo/organizaciones/campañas, alcance editor y circuito de moderación (crear → rechazar → corregir → verificar), inventario con control de stock, respaldo, **axe-core en 11 vistas**, restablecimiento de demo y móvil sin desbordamiento.
 
 ## Arquitectura en 30 segundos
 
 ```text
-                 ┌─────────────────────────────────────────────┐
-                 │              GitHub Pages (estático)        │
-                 │  index.html · transparencia.html · campana  │
-                 │  panel.html · assets/js/...                 │
-                 └───────────────┬─────────────────────────────┘
-                                 │
-          ┌──────────────────────┴───────────────────────┐
-          │ modo demo (por defecto)                     │ modo real
-          ▼                                              ▼
- localStorage + BroadcastChannel              GitHub Issues (label verificado)
- una pestaña / mismo navegador                API pública + ETag + caché local
-                                                        ▲
-                                                        │ revisión humana
-                               Issue → Acción valida estructura → persona agrega verificado
+                    ┌─────────────────────────────────────────────┐
+                    │              GitHub Pages (estático)        │
+                    │ index · transparencia · campana · acceso    │
+                    │ panel · assets/js/*.js                      │
+                    └─────────────────────┬───────────────────────┘
+                                          │
+          ┌───────────────────────────────┴──────────────────────────────┐
+          │ v0.2 · modo local (demoMode: true)                          │ v0.1 · modo GitHub
+          ▼                                                             ▼
+  auth.js (PBKDF2, sesión, roles)                             GitHub Issues con etiqueta
+  store.js (localStorage v2) + BroadcastChannel               verificado · solo lectura
+  data.js (totales, inventario, alcance y auditoría)          ETag + caché local
+          │
+          ├─ Editor/a: campañas y registros de su organización → pendiente
+          ├─ Moderación: verifica, rechaza o retira verificación (no propia)
+          └─ Administración: organizaciones, equipo, campañas y moderación global
 ```
 
 - **Frontend:** HTML, CSS y ES Modules nativos. Sin bundler ni framework.
-- **Persistencia demo:** `localStorage` (clave `cuenta-clara:demo:v1`) + `BroadcastChannel` para pestañas abiertas.
-- **Persistencia real:** issues públicos de GitHub; el repositorio es la fuente de verdad y su historial es la auditoría.
+- **Autenticación local:** `assets/js/auth.js`, clave `cuenta-clara:auth:v1`; sesión en `cuenta-clara:session:v1`; contraseñas con PBKDF2-SHA256 (120.000 iteraciones) y sal aleatoria por cuenta.
+- **Datos demo v0.2:** `assets/js/store.js`, clave `cuenta-clara:demo:v2`; sincronización entre pestañas con `BroadcastChannel` y `storage`. La versión 1 de la demo no se migra: se reinicia con los datos de ejemplo.
 - **Publicación:** GitHub Actions + GitHub Pages (`.github/workflows/pages.yml`).
-- **Validación:** acción por cada issue abierto/editado/reabierto (`.github/workflows/validate-record.yml`).
-- **Diseño de datos:** funciones puras en `assets/js/data.js`; el inventario y los totales son vistas derivadas, no valores editables a mano.
+- **Validación de issues (modo GitHub de solo lectura):** acción por issue abierto/editado/reabierto.
+- **Diseño de datos:** funciones puras en `assets/js/data.js`; el inventario y los totales son vistas derivadas.
 
-Más detalle en [Arquitectura](docs/arquitectura.md), [Modelo de datos](docs/modelo-datos.md), [Operación](docs/operacion.md) y [Decisiones de diseño](docs/decisiones.md).
+Más detalle en [Arquitectura](docs/arquitectura.md), [Modelo de datos](docs/modelo-datos.md), [Operación](docs/operacion.md), [Privacidad](docs/privacidad.md) y [Decisiones de diseño](docs/decisiones.md).
 
 ## Estructura del repositorio
 
@@ -137,82 +169,77 @@ Más detalle en [Arquitectura](docs/arquitectura.md), [Modelo de datos](docs/mod
 ├── index.html                    # portada pública
 ├── transparencia.html            # libro abierto + CSV + vitrina
 ├── campana.html                  # detalle de campaña (?id=...)
-├── panel.html                    # panel de gestión (#resumen, #donaciones, ...)
+├── acceso.html                   # login y cuentas demo
+├── panel.html                    # panel de gestión (#resumen, #equipo, ...)
 ├── assets/
 │   ├── css/styles.css            # sistema visual público
-│   ├── css/admin.css             # panel y responsive
+│   ├── css/access.css            # pantalla de acceso
+│   ├── css/admin.css             # panel, equipo, moderación y responsive
 │   ├── img/favicon.svg
 │   └── js/
 │       ├── config.js             # repo, demoMode, etiquetas
-│       ├── seed.js               # campañas y datos ficticios
-│       ├── data.js               # cálculos, formatos, vistas derivadas
-│       ├── store.js              # demo local + sincronización + caché live
+│       ├── seed.js               # campañas y datos ficticios (SEED_VERSION 2)
+│       ├── auth.js               # PBKDF2, sesión, roles, permisos y alcance
+│       ├── access.js             # lógica de login
+│       ├── data.js               # cálculos, formatos, estados y vistas derivadas
+│       ├── store.js              # demo local, moderación, campañas y auditoría
 │       ├── github.js             # esquema, validador, parser y cliente API
 │       ├── ui.js                 # iconos, diálogos, toasts, evidencia
 │       ├── layout.js             # cabecera, pie y aviso de demo
-│       ├── home.js
-│       ├── transparency.js
-│       ├── campaign.js
+│       ├── home.js / transparency.js / campaign.js
 │       └── panel.js
 ├── scripts/
 │   ├── serve.mjs                 # servidor estático local
 │   ├── validar-registro.mjs      # validador para GitHub Actions
-│   └── verificar-navegador.mjs   # prueba E2E
-├── tests/cuenta-clara.test.mjs   # pruebas unitarias
-├── .github/
-│   ├── workflows/pages.yml
-│   ├── workflows/validate-record.yml
-│   └── ISSUE_TEMPLATE/...
+│   └── verificar-navegador.mjs   # prueba E2E v0.2 (incluye axe)
+├── tests/cuenta-clara.test.mjs   # 17 pruebas unitarias
+├── .github/workflows/{pages,validate-record}.yml
 ├── docs/                         # arquitectura, datos, privacidad, operación...
 ├── package.json
 └── LICENSE
 ```
 
-## Pasar a un libro real
+## Estado de producción y qué falta para operar
 
-1. Reemplaza las campañas, organizaciones y centros de acopio de `assets/js/seed.js` por los datos reales (con autorización de cada organización).
-2. Revisa las etiquetas del repositorio: `verificado`, `registro-valido`, `registro-invalido`.
-3. En `assets/js/config.js`, cambia `demoMode: true` a `false`. El panel dejará de guardar localmente y preparará issues de GitHub.
-4. Prueba un issue de extremo a extremo y sigue la [lista de verificación humana](docs/operacion.md#lista-de-verificación-humana).
-5. Define quién mantiene el repositorio y quién puede añadir `verificado`. Esa es la frontera de confianza del sistema.
-6. Para un uso con varias organizaciones, datos personales o volumen alto, migra la persistencia a una base de datos con autenticación y RLS. La hoja de ruta está en [docs/roadmap.md](docs/roadmap.md).
+La v0.2 demuestra el producto completo en **modo local**. Para operar con organizaciones reales, varias personas y varios dispositivos falta la pieza que un sitio estático no puede dar por sí solo: **un backend de identidad y datos**.
 
-> Las etiquetas de verificación solo las puede aplicar una persona con permisos de escritura/triage en el repositorio. No publiques el panel bajo la idea de que el modo demo tiene autenticación: **no la tiene**.
+No actives `demoMode: false` esperando la v0.2 completa: el modo GitHub existente es de **solo lectura** para el libro público. La gestión de campañas, el equipo y la moderación v0.2 requieren la persistencia local y, en producción, deben migrarse a un backend.
 
-## Alcance y limitaciones (léelo antes de usarlo con datos reales)
+### Ruta recomendada para producción
 
-- **Los datos publicados son ficticios.** Cualquier parecido con campañas o personas reales es coincidencia.
-- **No procesa pagos.** No hay pasarela, cuentas bancarias, comprobantes tributarios ni devoluciones. Los canales de donación deberán definirlos las organizaciones por fuera y verificarse antes de publicarse.
-- **El panel demo no tiene autenticación real.** Cualquiera con acceso al navegador puede modificar su almacenamiento local. La seguridad real está en los permisos de GitHub del modo live.
-- **La sincronización demo es local.** Funciona entre pestañas del mismo navegador; no entre dispositivos.
-- **El modo GitHub no es una base de datos transaccional.** Sirve para trazabilidad y bajo volumen; la API pública tiene límites, la verificación es humana y la edición de issues exige revalidación. Para escala se recomienda Postgres/Supabase y almacenamiento de evidencias.
-- **Las campañas son configuración estática.** Crear campañas nuevas desde la interfaz requiere editar la configuración o implementar la siguiente fase.
-- **La evidencia es referencial y resumida.** En la demo es texto de ejemplo. En un despliegue real deben subirse comprobantes redactados y sin datos personales sensibles.
-- **No sustituye auditoría, contabilidad oficial ni obligaciones legales.** Es una herramienta de transparencia y organización.
-- **No es un sitio del gobierno ni de una organización real.** No debe presentarse como canal oficial.
+1. **Identidad:** Supabase Auth (correo/contraseña o enlace mágico) u OIDC equivalente. Sustituir `auth.js` por el cliente del proveedor y emitir sesiones verificables.
+2. **Base de datos:** tablas `organizations`, `organization_members`, `campaigns`, `donations`, `deliveries`, `inventory_movements` y `audit_log`, con RLS por organización.
+3. **Autorización en servidor:** trasladar las reglas de `auth.js`/`store.js` a políticas RLS y RPC; nunca confiar solo en la UI.
+4. **Separación de funciones:** aplicar la regla “quien crea no verifica” también en la base (p. ej. trigger/constraint) y en las policies.
+5. **Evidencias:** almacenamiento de objetos privado con enlaces firmados y redacción previa; no guardar imágenes sensibles en un JSON público.
+6. **Tiempo real:** suscripciones Realtime del proveedor o WebSockets; el sondeo de GitHub queda como respaldo de lectura.
+7. **Privacidad y gobernanza:** política aprobada, responsables, retención, canal de solicitudes y revisión legal según la LOPDP.
 
-Consulta [Privacidad y consentimiento](docs/privacidad.md) antes de cargar información de personas.
+La [hoja de ruta](docs/roadmap.md) detalla prioridades y la [guía de operación](docs/operacion.md) explica el flujo actual de moderación y las limitaciones de seguridad.
+
+## Alcance y limitaciones actuales
+
+- **Datos ficticios:** todas las campañas, cuentas y cifras de la demo son inventadas. No constituyen información oficial sobre El Niño 2026 ni sobre una emergencia real.
+- **Autenticación local, no producción:** los hashes PBKDF2 evitan guardar contraseñas en claro, pero todo el almacenamiento está en el navegador y puede ser manipulado por su usuario. No hay verificación de correo, recuperación de cuenta ni sesiones del servidor.
+- **No hay sincronización entre dispositivos:** la demo funciona entre pestañas del mismo navegador.
+- **No procesa pagos:** no hay pasarela, cuentas bancarias, comprobantes tributarios ni devoluciones.
+- **La evidencia es texto de ejemplo:** no hay carga de archivos en v0.2; en el flujo real deben redactarse y almacenarse de forma segura.
+- **GitHub Issues:** el portal puede leer issues verificados con el flujo v0.1, pero en v0.2 el panel de campañas y moderación local no escribe en GitHub.
+- **No sustituye auditoría contable ni asesoría legal.**
+
+Consulta [Privacidad y consentimiento](docs/privacidad.md) antes de operar con datos reales.
 
 ## Seguridad
 
-- Escapado de todo contenido dinámico antes de insertarlo en HTML; no se usa `innerHTML` con texto sin escapar.
-- El CSV neutraliza celdas que podrían interpretarse como fórmulas.
-- Los issues son públicos por diseño: la interfaz advierte que no se incluyan cédulas, cuentas, teléfonos, direcciones ni datos de salud.
-- La acción automática nunca agrega `verificado`; solo una persona mantenedora puede hacerlo.
-- El token de GitHub no se expone en el navegador. La lectura pública usa la API sin credenciales y el flujo de escritura usa issues redactados por la persona.
-- Para reportar una vulnerabilidad, usa el aviso privado de seguridad del repositorio en GitHub; no publiques datos sensibles en un issue.
+- **Contraseñas:** PBKDF2-SHA256 con sal aleatoria de 128 bits y 120.000 iteraciones (`crypto.subtle`).
+- **Sesión:** token aleatorio en `localStorage`, vencimiento de 8 horas; el guard del panel valida sesión y cuenta activa.
+- **Permisos:** las funciones del store comprueban rol, organización y autoría; no se confía solo en ocultar botones.
+- **XSS:** todo dato dinámico se escapa antes de insertarse en HTML.
+- **CSV:** las celdas que podrían interpretarse como fórmulas se neutralizan con apóstrofo.
+- **Integridad:** no se puede verificar el propio registro; no se puede editar un registro verificado sin retirarlo antes; sobrestock y sobregiro de fondos se bloquean; las ediciones devuelven el registro a moderación.
+- **Auditoría:** cada acción deja actor, fecha y motivo en la bitácora del registro.
+- Para reportar una vulnerabilidad, usa el aviso privado de seguridad del repositorio; no publiques datos sensibles en un issue.
 
-## Contribuir
+## Contribuir y licencia
 
-Las ideas, correcciones, traducciones y mejoras de accesibilidad son bienvenidas. Abre un issue o un pull request siguiendo [CONTRIBUTING.md](CONTRIBUTING.md). Para cambios de datos reales, recuerda que la revisión humana de evidencia es obligatoria.
-
-## Hoja de ruta y decisiones
-
-- [Hoja de ruta](docs/roadmap.md): qué sigue para pasar de prototipo a operación real.
-- [Decisiones de arquitectura](docs/decisiones.md): por qué estático, por qué GitHub Issues y cuándo migrar.
-- [Modelo de datos](docs/modelo-datos.md): entidades, esquema JSON e invariantes.
-- [Operación](docs/operacion.md): verificación, etiquetas, despliegue y checklist.
-
-## Licencia
-
-Código bajo [MIT](LICENSE). Los datos de ejemplo se publican como parte del prototipo y pueden reemplazarse libremente. Las fuentes Fraunces y Manrope se cargan desde Google Fonts bajo sus respectivas licencias; los iconos son SVG propios inspirados en trazos de línea comunes.
+Las ideas, correcciones, traducciones y mejoras de accesibilidad son bienvenidas. Sigue [CONTRIBUTING.md](CONTRIBUTING.md). El código está bajo [MIT](LICENSE).

@@ -14,7 +14,7 @@ Registro breve de las decisiones que dan forma a Cuenta Clara. Formato inspirado
 
 ## D-002 · GitHub Issues como libro público en modo real
 
-**Estado:** aceptada para v0.1; revisar en v0.3.
+**Estado:** aceptada para v0.1; en v0.2 queda como modo de solo lectura heredado.
 
 **Contexto:** se requiere una fuente de verdad pública, gratuita y con historial sin administrar bases de datos.
 
@@ -44,7 +44,7 @@ Registro breve de las decisiones que dan forma a Cuenta Clara. Formato inspirado
 
 ## D-005 · Demo local honesta, no una falsa autenticación
 
-**Estado:** aceptada.
+**Estado:** reemplazada parcialmente por D-011 en v0.2 (autenticación local de demostración).
 
 **Contexto:** para mostrar el flujo completo sin backend se necesita permitir altas y verificaciones en el navegador.
 
@@ -84,7 +84,7 @@ Registro breve de las decisiones que dan forma a Cuenta Clara. Formato inspirado
 
 ## D-009 · Datos y metadatos de campañas estáticos en v0.1
 
-**Estado:** aceptada temporalmente.
+**Estado:** reemplazada por la gestión de campañas de v0.2 (D-013).
 
 **Contexto:** crear campañas desde la interfaz requiere autenticación real, validación y persistencia que aún no existen.
 
@@ -101,3 +101,46 @@ Registro breve de las decisiones que dan forma a Cuenta Clara. Formato inspirado
 **Decisión:** el libro público se exporta en CSV con BOM y comillas; el reporte de una campaña se descarga como JSON con cifras, inventario y movimientos verificados. Los campos que podrían interpretarse como fórmulas se neutralizan anteponiendo un apóstrofo.
 
 **Consecuencias:** se puede abrir el CSV en una hoja de cálculo; el JSON es adecuado para desarrolladores y auditoría técnica. No hay exportación XLSX firmada ni sellado de tiempo.
+
+
+## D-011 · Autenticación local-first en v0.2
+
+**Estado:** aceptada para la demo; no para producción.
+
+**Contexto:** el entorno de publicación es GitHub Pages sin backend ni credenciales de un proveedor. El producto necesita probar roles, alcance por organización y flujos de moderación sin simular una seguridad inexistente.
+
+**Decisión:** implementar cuentas y sesiones locales con PBKDF2-SHA256, sal por usuario y vencimiento de 8 h; declarar visiblemente que es una capa de demostración. Dejar la interfaz de auth y las reglas de permisos centralizadas para que el reemplazo por Supabase Auth/OIDC no obligue a reescribir las vistas.
+
+**Consecuencias:** se puede validar el producto completo; no hay seguridad real frente a quien controle el navegador ni sincronización entre dispositivos. La ruta de producción exige autenticación y autorización del lado servidor.
+
+## D-012 · Tres roles con alcance por organización
+
+**Estado:** aceptada.
+
+**Decisión:** `admin`, `moderator` y `editor`; cada usuario no administrador puede tener `organizationId`. Moderación sin organización es global. `scopeStateForUser` filtra los datos antes de pintar el panel; el store valida de nuevo las operaciones.
+
+**Consecuencias:** separación clara entre crear, moderar y administrar; más simple de probar y explicar. La pertenencia a múltiples organizaciones queda para la versión con backend (tabla de membresías).
+
+## D-013 · Ciclo de vida de campañas
+
+**Estado:** aceptada.
+
+**Decisión:** `borrador → activa → pausada/finalizada`, con borradores privados y sin movimientos; no se regresa a borrador si hay registros; no se eliminan campañas con movimientos.
+
+**Consecuencias:** se protege la coherencia de los totales públicos; una campaña histórica sigue visible para rendir cuentas. La gestión de archivo queda como etiqueta de estado.
+
+## D-014 · Separación de funciones y bitácora por registro
+
+**Estado:** aceptada.
+
+**Decisión:** quien crea no puede verificar ni moderar su propio registro. Se agregan `reviewStatus`, autoría, revisores, motivos y `audit[]`; las ediciones y correcciones vuelven el registro a `pendiente`; retirar verificación exige motivo.
+
+**Consecuencias:** aumenta la confianza y la trazabilidad; agrega pasos al flujo. En producción la regla debe reforzarse en el servidor.
+
+## D-015 · La verificación de stock y saldo vive en el store
+
+**Estado:** aceptada.
+
+**Decisión:** antes de crear, editar o verificar una entrega en especie se comprueba el inventario verificado; para dinero se comprueba el saldo recaudado menos entregado. Los rechazados y pendientes no afectan totales.
+
+**Consecuencias:** evita dobles compromisos y hace reproducibles los cálculos; los datos importados manualmente o un backend mal implementado podrían saltarse la regla si no se replica del lado servidor.

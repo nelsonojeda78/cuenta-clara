@@ -1,4 +1,4 @@
-export const SEED_VERSION = 1;
+export const SEED_VERSION = 2;
 
 export const ORGANIZATIONS = [
   {

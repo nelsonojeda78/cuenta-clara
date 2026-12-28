@@ -76,3 +76,24 @@ Las evidencias pueden ser facturas, actas, recibos, registros fotográficos o co
 - [ ] El texto público no acusa, estigmatiza ni expone a personas afectadas.
 
 Si alguna casilla no se cumple, **no se añade `verificado`**. Es mejor corregir antes de publicar que intentar retirar después.
+
+
+## 9. Cuentas, sesiones y auditoría en la v0.2 local
+
+La v0.2 incorpora una capa de autenticación **local de demostración**. Esto implica nuevos datos, todos guardados en el navegador:
+
+- **Cuenta:** nombre visible, correo, rol, organización, estado activo, hash PBKDF2 de la contraseña con sal aleatoria, fechas de creación/actualización/último acceso.
+- **Sesión:** identificador de usuario, token aleatorio y vencimiento (8 h). Se guarda en `localStorage`.
+- **Auditoría de registros:** identificador y nombre de quien creó, editó, verificó, rechazó o retiró una verificación, con fecha y motivo.
+- **Alcance:** un editor/a o moderador de organización solo ve los registros de su ámbito. Administración y moderación global ven todos.
+
+**Advertencias específicas:**
+
+- No escribas contraseñas reales ni correos personales en la demo. Los hashes reducen la exposición casual, pero no convierten el navegador en un almacén seguro.
+- El personal de administración y moderación puede ver los nombres, correos y motivos de moderación de su ámbito. Define un protocolo interno para esos accesos.
+- Los motivos de devolución son visibles para quien creó el registro y quedan en su bitácora. Redáctalos con respeto y sin datos de terceros.
+- Al restablecer la demo se reinician las cuentas semilla y se borran las cuentas creadas localmente.
+- El respaldo JSON exportado **no incluye** usuarios, hashes ni sesiones.
+- Para producción, la autenticación, los roles y la auditoría deben migrarse a un proveedor con sesiones verificadas y RLS (ver [arquitectura](arquitectura.md#11-evolución-a-producción)).
+
+Los derechos de acceso, rectificación y supresión de datos de cuentas deben gestionarse con el proveedor de identidad real una vez conectado. En la demo local, la persona puede borrar los datos desde su navegador o usar **Restablecer demo**.

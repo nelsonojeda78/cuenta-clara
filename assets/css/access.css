@@ -1,0 +1,77 @@
+/* Cuenta Clara · acceso al panel (v0.2) */
+.access-body { background: var(--paper); }
+.access-main { padding: 43px 0 80px; background: radial-gradient(ellipse at 92% 9%, rgba(246, 200, 106, 0.22), transparent 40%), radial-gradient(ellipse at 0% 95%, rgba(12, 98, 88, 0.09), transparent 42%), var(--paper); }
+.access-layout { display: grid; grid-template-columns: minmax(0, 1.03fr) minmax(380px, 0.97fr); gap: 55px; align-items: center; min-height: 690px; }
+.access-pitch .eyebrow { margin-bottom: 24px; }
+.access-pitch h1 { margin: 0 0 21px; font-family: var(--font-display); font-size: clamp(51px, 6vw, 83px); font-weight: 570; letter-spacing: -0.058em; line-height: 0.91; }
+.access-pitch h1 em { color: var(--brand); font-style: italic; font-weight: 430; }
+.access-lead { max-width: 530px; margin-bottom: 31px; color: var(--muted); font-size: 15px; line-height: 1.75; }
+.access-points { display: grid; gap: 17px; max-width: 545px; }
+.access-point { display: flex; align-items: flex-start; gap: 13px; }
+.access-point-icon { display: inline-grid; width: 36px; height: 36px; place-items: center; flex: none; border-radius: 11px; background: var(--mint); color: var(--brand-dark); font-family: var(--font-display); font-size: 11px; font-weight: 650; }
+.access-point:nth-child(2) .access-point-icon { background: var(--sun-soft); color: #6d500b; }
+.access-point:nth-child(3) .access-point-icon { background: var(--coral-soft); color: #87422d; }
+.access-point strong { display: block; margin-bottom: 2px; color: var(--ink); font-size: 12.5px; font-weight: 800; }
+.access-point p { margin: 0; color: var(--muted); font-size: 11.5px; line-height: 1.65; }
+.access-back { margin: 25px 0 0; }
+.access-panel { min-width: 0; }
+.access-card { padding: 29px 31px 26px; border: 1px solid var(--line); border-radius: 28px; background: var(--surface); box-shadow: var(--shadow-md); }
+.access-card-head { margin-bottom: 20px; }
+.access-card-head .eyebrow { margin-bottom: 8px; }
+.access-card-head h2 { margin: 0 0 7px; font-family: var(--font-display); font-size: 35px; font-weight: 590; letter-spacing: -0.04em; line-height: 1.03; }
+.access-card-head p { margin: 0; color: var(--muted); font-size: 11.5px; line-height: 1.6; }
+.access-notice { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 14px; padding: 10px 12px; border-radius: 11px; background: var(--mint-2); color: var(--ink-2); font-size: 10.5px; font-weight: 600; line-height: 1.55; }
+.access-notice .icon { width: 15px; height: 15px; flex: none; margin-top: 1px; color: var(--brand); }
+.access-notice-error { background: #fff2ee; color: #7f3626; }
+.access-notice-error .icon { color: #a9422e; }
+.access-notice-success { background: var(--mint-2); }
+.access-form { display: grid; gap: 13px; }
+.access-field { display: grid; gap: 5px; }
+.access-field > span:first-child { color: var(--ink-2); font-size: 10px; font-weight: 800; }
+.access-field .control { width: 100%; min-height: 45px; border-radius: 12px; background: var(--surface-2); font-size: 12px; }
+.access-password-wrap { position: relative; display: block; }
+.access-password-wrap .control { padding-right: 73px; }
+.access-password-toggle { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); min-height: 31px; padding: 0 9px; border: 0; border-radius: 8px; background: transparent; color: var(--brand); font-size: 9.5px; font-weight: 800; }
+.access-password-toggle:hover { background: var(--mint-2); }
+.access-form .form-error { padding: 9px 11px; border-radius: 10px; font-size: 10px; }
+.access-submit { width: 100%; margin-top: 2px; }
+.access-submit[disabled] { opacity: 0.55; cursor: wait; }
+.access-demo { margin-top: 21px; padding-top: 18px; border-top: 1px solid var(--line-soft); }
+.access-demo-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.access-demo-head span { color: var(--ink-2); font-size: 10px; font-weight: 800; }
+.access-demo-head small { color: var(--muted); font-size: 9px; font-weight: 600; text-align: right; }
+.demo-account-list { display: grid; gap: 6px; }
+.demo-account { display: flex; align-items: center; gap: 9px; width: 100%; padding: 8px 9px; border: 1px solid var(--line-soft); border-radius: 12px; background: var(--surface-2); text-align: left; transition: border-color 0.2s, background 0.2s, transform 0.2s; }
+.demo-account:hover { border-color: rgba(12, 98, 88, 0.35); background: var(--mint-2); transform: translateX(2px); }
+.demo-account-icon { display: inline-grid; width: 30px; height: 30px; place-items: center; flex: none; border-radius: 9px; background: var(--mint); color: var(--brand-dark); }
+.demo-account-icon .icon { width: 15px; height: 15px; }
+.demo-account:nth-child(2) .demo-account-icon { background: var(--sun-soft); color: #71530e; }
+.demo-account:nth-child(3) .demo-account-icon { background: var(--coral-soft); color: #84422f; }
+.demo-account:nth-child(4) .demo-account-icon { background: var(--blue); color: #245967; }
+.demo-account-copy { flex: 1; min-width: 0; }
+.demo-account-copy strong { display: block; margin-bottom: 1px; color: var(--ink); font-size: 10.5px; font-weight: 800; }
+.demo-account-copy small { display: block; overflow: hidden; color: var(--muted); font-size: 8.7px; font-weight: 600; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
+.demo-account-arrow { display: inline-grid; width: 22px; height: 22px; place-items: center; flex: none; border-radius: 50%; background: var(--surface); color: var(--brand); }
+.demo-account-arrow .icon { width: 12px; height: 12px; }
+.access-fine { margin: 15px 0 0; color: var(--muted-2); font-size: 9px; line-height: 1.6; }
+.access-main + .site-footer { margin-top: 0; }
+@media (max-width: 1020px) {
+  .access-layout { gap: 30px; grid-template-columns: minmax(0, 0.85fr) minmax(350px, 1.15fr); }
+  .access-pitch h1 { font-size: clamp(46px, 5.7vw, 65px); }
+}
+@media (max-width: 840px) {
+  .access-main { padding: 30px 0 60px; }
+  .access-layout { grid-template-columns: 1fr; gap: 32px; min-height: 0; max-width: 580px; }
+  .access-pitch h1 { font-size: clamp(50px, 11vw, 72px); }
+  .access-points { gap: 13px; }
+  .access-card { padding: 25px 23px 22px; }
+}
+@media (max-width: 540px) {
+  .access-card { padding: 22px 17px 19px; border-radius: 23px; }
+  .access-pitch h1 { font-size: clamp(48px, 14vw, 65px); }
+  .access-lead { font-size: 13.5px; margin-bottom: 23px; }
+  .access-points { margin-bottom: 3px; }
+  .access-demo-head { display: block; }
+  .access-demo-head small { display: block; margin-top: 2px; text-align: left; }
+  .access-field .control { min-height: 44px; }
+}

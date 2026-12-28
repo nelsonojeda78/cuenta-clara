@@ -1,5 +1,6 @@
 User-agent: *
 Allow: /
 Disallow: /panel.html
+Disallow: /acceso.html
 
 Sitemap: https://nelsonojeda78.github.io/cuenta-clara/sitemap.xml

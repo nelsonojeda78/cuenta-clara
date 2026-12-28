@@ -60,7 +60,7 @@ function footerMarkup() {
     '      <h2>Explora</h2>',
     '      <a href="index.html">Inicio</a>',
     '      <a href="transparencia.html">Libro abierto</a>',
-    '      <a href="index.html#campanas">Campañas activas</a>',
+    '      <a href="index.html#campanas">Campañas publicadas</a>',
     '      <a href="index.html#como-funciona">Cómo funciona</a>',
     '    </div>',
     '    <div class="footer-col">',
@@ -73,7 +73,7 @@ function footerMarkup() {
     '    <div class="footer-col footer-note">',
     '      <h2>Transparencia también aquí</h2>',
     '      <p>Cuenta Clara es un prototipo técnico de código abierto. Sus datos de ejemplo son ficticios y no representan una campaña real.</p>',
-    '      <a class="footer-link-arrow" href="panel.html">Explorar el panel ' + icon('arrow-right') + '</a>',
+    '      <a class="footer-link-arrow" href="acceso.html">Iniciar sesión en el panel ' + icon('arrow-right') + '</a>',
     '    </div>',
     '  </div>',
     '  <div class="container footer-bottom">',
@@ -91,8 +91,8 @@ export function showDemoInfo() {
     content: [
       '<div class="info-callout">' + icon('info') + '<p><strong>Cuenta Clara</strong> es una base funcional para que organizaciones y colectivos publiquen sus cuentas de ayuda solidaria.</p></div>',
       '<p>Esta versión publicada usa <strong>datos de ejemplo</strong>. Las campañas, organizaciones, donantes, montos y comprobantes fueron creados para probar la experiencia; no corresponden a recaudaciones reales.</p>',
-      '<p>El panel de gestión de esta demo guarda los cambios en este navegador y los sincroniza en vivo con las demás pestañas abiertas del mismo sitio. No procesa pagos ni recibe donaciones.</p>',
-      '<p>La arquitectura prevista para operar con información real usa <strong>issues verificados de GitHub</strong> como libro público y revisión humana antes de publicar. Puedes leer los detalles en la documentación.</p>',
+      '<p>La v0.2 incorpora acceso con cuentas, roles y moderación. En esta demo la autenticación y los datos viven solo en este navegador; no uses contraseñas reales.</p>',
+      '<p>Para operar con organizaciones reales hace falta conectar un backend de identidad y datos. La documentación explica el estado actual, el flujo de moderación y la ruta de producción.</p>',
       '<div class="dialog-link-row"><a class="btn btn-secondary btn-sm" href="transparencia.html">Ver libro de ejemplo ' + icon('arrow-right') + '</a><a class="btn btn-quiet btn-sm" href="' + docsUrl('docs/arquitectura.md') + '" target="_blank" rel="noopener">Leer arquitectura ' + icon('external-link') + '</a></div>'
     ].join('\n'),
     footer: '<button type="button" class="btn btn-primary" data-dialog-close>Entendido</button>'
