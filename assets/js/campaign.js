@@ -7,6 +7,7 @@ import {
   getCampaign, organizationForCampaign, summarizeItems
   , publicState, CAMPAIGN_STATE_LABELS
 } from './data.js';
+import { buildWhatsappUrl, formatWhatsappNumber, isExampleWhatsappChannel } from './whatsapp.js';
 
 mountPublicChrome({ active: 'campanas' });
 
@@ -87,6 +88,12 @@ function renderCampaign(state, status) {
   const ledgerUrl = 'transparencia.html?campana=' + encodeURIComponent(campaign.id) + '#libro';
   const centers = campaign.centros || [];
   const demoNotice = state.campaigns.some((item) => item.centros?.some((centro) => centro.nombre.includes('ejemplo')));
+  const whatsappUrl = buildWhatsappUrl(campaign);
+  const whatsappChannel = whatsappUrl ? campaign.whatsapp : null;
+  const whatsappExample = Boolean(whatsappChannel && isExampleWhatsappChannel(campaign));
+  const whatsappAria = whatsappChannel
+    ? 'Contáctanos por WhatsApp con ' + whatsappChannel.contacto + ' (se abre en una pestaña nueva)'
+    : 'Contáctanos por WhatsApp';
 
   setPageMeta(campaign.titulo, campaign.resumen);
   root.innerHTML = [
@@ -99,7 +106,7 @@ function renderCampaign(state, status) {
     '        <h1 id="campaign-title">' + escapeHtml(campaign.titulo) + '</h1>',
     '        <p class="campaign-summary-lead">' + escapeHtml(campaign.resumen) + '</p>',
     '        <div class="campaign-hero-meta"><span>' + icon('users') + 'Lidera ' + escapeHtml(org?.nombre || 'Organización aliada') + '</span><span>' + icon('map-pin') + escapeHtml(campaign.zona) + '</span><span>' + icon('clock') + 'Inicio ' + escapeHtml(formatDate(campaign.inicio)) + '</span></div>',
-    '        <div class="campaign-hero-actions"><a class="btn btn-primary" href="#como-ayudar">' + icon('heart') + 'Cómo ayudar</a><button class="btn btn-secondary" type="button" data-action="share">' + icon('share') + 'Compartir</button><button class="btn btn-quiet" type="button" data-action="download-report">' + icon('download') + 'Descargar reporte</button></div>',
+    '        <div class="campaign-hero-actions">' + (whatsappUrl ? '<a class="btn btn-whatsapp" href="' + escapeHtml(whatsappUrl) + '" target="_blank" rel="noopener noreferrer" aria-label="' + escapeHtml(whatsappAria) + '">' + icon('whatsapp') + 'Contáctanos por WhatsApp</a>' : '') + '<a class="btn btn-primary" href="#como-ayudar">' + icon('heart') + 'Cómo ayudar</a><button class="btn btn-secondary" type="button" data-action="share">' + icon('share') + 'Compartir</button><button class="btn btn-quiet" type="button" data-action="download-report">' + icon('download') + 'Descargar reporte</button></div>',
     '      </div>',
     '      <div>' + campaignArt(campaign) + '</div>',
     '    </div>',
@@ -137,13 +144,20 @@ function renderCampaign(state, status) {
     '          <div class="donate-breakdown-row"><span>Personas y colectivos</span><strong>' + formatNumber(stats.donorCount) + '</strong></div>',
     '          <div class="donate-breakdown-row is-highlight"><span>Saldo por ejecutar</span><strong>' + formatUSD(stats.balance) + '</strong></div>',
     '        </div>',
-    '        <div class="donate-actions"><a class="btn btn-accent btn-full" href="#como-ayudar">Quiero ayudar ' + icon('arrow-right') + '</a></div>',
-    '        <p class="donate-fine">Cifras verificadas al día de hoy. Lo que aún no tiene evidencia no suma en estos totales.</p>',
+    '        <div class="donate-actions">' + (whatsappUrl ? '<a class="btn btn-whatsapp btn-full" href="' + escapeHtml(whatsappUrl) + '" target="_blank" rel="noopener noreferrer" aria-label="' + escapeHtml(whatsappAria) + '">' + icon('whatsapp') + 'Contáctanos por WhatsApp</a>' : '') + '<a class="btn ' + (whatsappUrl ? 'btn-outline-light' : 'btn-accent') + ' btn-full" href="#como-ayudar">' + (whatsappUrl ? 'Ver cómo ayudar' : 'Quiero ayudar') + ' ' + icon('arrow-right') + '</a></div>',
+    '        <p class="donate-fine">' + (whatsappUrl ? 'La coordinación ocurre en WhatsApp, fuera de Cuenta Clara. No envíes dinero sin confirmar los canales oficiales de la organización. ' : '') + 'Cifras verificadas al día de hoy. Lo que aún no tiene evidencia no suma en estos totales.</p>',
     '      </section>',
     '      <section class="help-card" id="como-ayudar" aria-labelledby="help-title">',
     '        <h2 id="help-title">Cómo sumarte</h2>',
     '        <p>Puntos de acopio y lo que esta campaña necesita. En producción, aquí se muestran los canales oficiales confirmados por la organización.</p>',
     (campaign.estado !== 'activa' ? '<div class="help-demo-warning">' + icon('info') + '<span>Esta campaña está ' + escapeHtml(statusLabel.toLocaleLowerCase('es')) + '. Ya no recibe nuevos registros; su historial sigue visible para rendir cuentas.</span></div>' : ''),
+    (whatsappUrl ? [
+      '<div class="help-whatsapp" data-whatsapp-channel>',
+      '  <div class="help-whatsapp-head"><span class="help-whatsapp-icon" aria-hidden="true">' + icon('whatsapp') + '</span><div><strong>¿Quieres donar o coordinar tu aporte?</strong><p>Escríbele a <b>' + escapeHtml(whatsappChannel.contacto) + '</b>. Se abrirá WhatsApp con un mensaje listo para enviar; la conversación ocurre fuera de Cuenta Clara.</p></div></div>',
+      '  <a class="btn btn-whatsapp btn-full" href="' + escapeHtml(whatsappUrl) + '" target="_blank" rel="noopener noreferrer" aria-label="' + escapeHtml(whatsappAria) + '">' + icon('whatsapp') + 'Contáctanos por WhatsApp</a>',
+      '  <p class="help-whatsapp-note">' + (whatsappExample ? 'Canal de ejemplo de esta demostración: el número y el contacto son ficticios. En producción, cada organización configura su canal real desde el panel.' : 'Número de contacto: ' + escapeHtml(formatWhatsappNumber(whatsappChannel.numero)) + '. Confirma el canal oficial antes de enviar tu aporte.') + '</p>',
+      '</div>'
+    ].join('\n') : ''),
     centers.map((centro) => '<div class="help-center"><strong>' + icon('map-pin') + escapeHtml(centro.nombre) + '</strong><p>' + escapeHtml(centro.horario) + '</p><p>' + escapeHtml(centro.recibe) + '</p></div>').join('\n'),
     (demoNotice ? '<div class="help-demo-warning">' + icon('alert') + '<span>No envíes dinero ni donaciones a estos centros: son datos de ejemplo de un prototipo sin recaudación real.</span></div>' : ''),
     '        <div class="help-needs"><h3>Inventario disponible verificado</h3>',

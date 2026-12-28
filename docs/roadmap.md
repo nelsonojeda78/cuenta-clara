@@ -1,6 +1,20 @@
 # Hoja de ruta
 
-Estado actual: **v0.2.0 · base local-first con autenticación, roles, gestión de campañas y moderación**, publicada en GitHub Pages. La v0.2 permite validar de punta a punta el producto antes de conectar la infraestructura multiusuario real.
+Estado actual: **v0.3.0 · base local-first con autenticación, roles, gestión de campañas, moderación, contacto por WhatsApp, actas PDF y PWA offline**, publicada en GitHub Pages. La v0.3 permite validar de punta a punta el producto (incluido el trabajo en campo sin conexión) antes de conectar la infraestructura multiusuario real.
+
+## v0.3.0 · entregado
+
+- [x] Botón público **Contáctanos por WhatsApp** por campaña, con enlace `wa.me`, mensaje prellenado y contacto visible; solo en campañas activas.
+- [x] Configuración del canal desde el panel reservada a administración o moderación del ámbito; editor/a en solo lectura; validación de número, contacto y mensaje.
+- [x] **Acta PDF** de donación monetaria o en especie al registrar y desde el detalle: folio inmutable, datos, evidencia, enlace público, tres insignias de reconocimiento, sello y firmas (recepción + reconocimiento; páginas extra si hay muchos insumos).
+- [x] Anonimato respetado en el acta y aviso explícito de que no es comprobante tributario ni certificado deducible.
+- [x] **PWA:** manifiesto, iconos 192/512/maskable, Apple touch icon, service worker con precaché del app shell y aviso de desconexión en el portal.
+- [x] **Cola offline** persistente para donaciones y entregas, con sincronización automática al recuperar señal, reintentos, estado visible y tarjeta en Ajustes. En demo el adaptador es local.
+- [x] Descarga del acta sin conexión gracias al jsPDF vendorizado y precacheado.
+- [x] Moderación global puede editar campañas y configurar WhatsApp, coherente con la matriz de roles.
+- [x] Guía de producción y costos para `trazagrowth.com` en Cloudflare: [produccion-cloudflare.md](produccion-cloudflare.md), con SQL/RLS, RPC idempotentes, DNS, backups, LOPDP, usabilidad y presupuesto.
+- [x] 23 pruebas unitarias y E2E de 12 grupos; axe-core sin violaciones en 11 vistas. La PWA verifica manifiesto, iconos y precaché en las pruebas.
+- [x] Documentación actualizada de arquitectura, datos, operación, privacidad, decisiones, seguridad y guía de producción.
 
 ## v0.2.0 · entregado
 
@@ -19,6 +33,8 @@ Estado actual: **v0.2.0 · base local-first con autenticación, roles, gestión 
 
 ## Producción · lo que falta antes de usar datos reales
 
+- [x] Guía de producción y costos publicada; incluye decisión de alojamiento recomendada (Cloudflare Pages + Supabase Pro) y la ruta alternativa con GitHub Pages.
+- [ ] Ejecutar las Fases 0–10 de la guía con cuentas reales de Cloudflare, Supabase, Resend y el dominio `trazagrowth.com` (no configurado desde este entorno).
 - [ ] Sustituir la autenticación local por un proveedor real (Supabase Auth / OIDC) con sesiones emitidas y verificadas en servidor y recuperación de cuenta.
 - [ ] Migrar la persistencia a PostgreSQL/Supabase con RLS por organización y roles en `organization_members`.
 - [ ] Llevar al servidor las reglas de autorización: auto-verificación bloqueada, edición condicionada, stock y saldo comprobados en RPC/constraints.
@@ -29,7 +45,7 @@ Estado actual: **v0.2.0 · base local-first con autenticación, roles, gestión 
 - [ ] Prueba de usabilidad con al menos una organización y personas donantes reales.
 - [ ] Revisión de seguridad externa antes de recibir datos personales.
 
-## v0.3 · operación multi-organización real
+## Próximo hito · operación multi-organización real
 
 - [ ] Multi-tenant productivo con políticas RLS y administración de membresías desde la base.
 - [ ] Flujo de invitaciones por correo con tokens de un solo uso y recuperación de contraseña.
@@ -50,7 +66,7 @@ Estado actual: **v0.2.0 · base local-first con autenticación, roles, gestión 
 
 ## v0.5 · campo, accesibilidad e inclusión
 
-- [ ] PWA offline para centros de acopio con conectividad intermitente y sincronización posterior.
+- [x] PWA offline y cola de salida en el cliente (v0.3). Falta conectar el adaptador multi-dispositivo en producción.
 - [ ] Formularios de campo con listas de insumos y lectura de códigos.
 - [ ] Auditoría de accesibilidad WCAG 2.2 AA con usuarios reales y corrección de brechas.
 - [ ] Traducciones al kichwa y al inglés.

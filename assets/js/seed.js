@@ -1,4 +1,4 @@
-export const SEED_VERSION = 2;
+export const SEED_VERSION = 3;
 
 export const ORGANIZATIONS = [
   {
@@ -76,6 +76,7 @@ export const CAMPAIGNS = [
     metaUsd: 18000,
     inicio: '2026-12-03',
     estado: 'activa',
+    whatsapp: { numero: '593000000000', contacto: 'Equipo de acopio de ejemplo · Red Raíz Costera', mensaje: 'Hola, quisiera coordinar un donativo para la campaña "Agua limpia para Manabí". ¿Me indican cómo hacerlo?' },
     prioridades: ['Agua segura', 'Tanques comunitarios', 'Kits de higiene y abrigo'],
     centros: CENTROS['manabi-agua']
   },
@@ -96,6 +97,7 @@ export const CAMPAIGNS = [
     metaUsd: 16000,
     inicio: '2026-12-05',
     estado: 'activa',
+    whatsapp: { numero: '593000000000', contacto: 'Equipo de acopio de ejemplo · Juntanza Esmeraldas', mensaje: 'Hola, quisiera coordinar un donativo para la campaña "Abrigo y alimentos en Esmeraldas". ¿Me indican cómo hacerlo?' },
     prioridades: ['Alimentos no perecibles', 'Kits de abrigo', 'Transporte fluvial'],
     centros: CENTROS['esmeraldas-abrigo']
   },
@@ -116,6 +118,7 @@ export const CAMPAIGNS = [
     metaUsd: 24000,
     inicio: '2026-12-04',
     estado: 'activa',
+    whatsapp: { numero: '593000000000', contacto: 'Equipo de acopio de ejemplo · Manos del Guayas', mensaje: 'Hola, quisiera coordinar un donativo para la campaña "Kits de primera necesidad en Guayas". ¿Me indican cómo hacerlo?' },
     prioridades: ['Alimentos no perecibles', 'Kits de aseo', 'Leche y pañales'],
     centros: CENTROS['guayas-kits']
   },
@@ -136,6 +139,7 @@ export const CAMPAIGNS = [
     metaUsd: 12000,
     inicio: '2026-12-06',
     estado: 'activa',
+    whatsapp: { numero: '593000000000', contacto: 'Equipo de acopio de ejemplo · Puente Sur El Oro', mensaje: 'Hola, quisiera coordinar un donativo para la campaña "Atención en salud para El Oro". ¿Me indican cómo hacerlo?' },
     prioridades: ['Botiquines comunitarios', 'Suero oral', 'Medicinas y logística'],
     centros: CENTROS['el-oro-salud']
   }

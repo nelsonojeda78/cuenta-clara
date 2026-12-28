@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Prueba de humo E2E de Cuenta Clara v0.2.
+ * Prueba de humo E2E de Cuenta Clara v0.3.
  * Uso: node scripts/verificar-navegador.mjs
  * Requiere: pnpm install (playwright-core + axe-core) y Edge/Chrome instalado.
  */
@@ -78,6 +78,10 @@ async function gotoHash(page, hash, selector = null) {
   await page.evaluate((value) => { location.hash = value; }, hash);
   if (selector) await page.locator(selector).first().waitFor({ timeout: 10000 });
   else await page.waitForTimeout(300);
+}
+async function disableActaDownload(dialog) {
+  const checkbox = dialog.locator('[name="downloadActa"]');
+  if (await checkbox.count()) await checkbox.uncheck();
 }
 async function assertAxe(page, label) {
   await page.addScriptTag({ path: axePath });
@@ -190,16 +194,62 @@ try {
   await dialog.locator('[name="initials"]').fill('OE');
   await dialog.locator('[name="tipo"]').fill('Colectivo de prueba');
   await dialog.locator('[name="base"]').fill('Guayas');
-  await dialog.locator('[name="descripcion"]').fill('Organización creada por la prueba automatizada v0.2.');
+  await dialog.locator('[name="descripcion"]').fill('Organización creada por la prueba automatizada v0.3.');
   await dialog.getByRole('button', { name: /Crear organización/i }).click();
   await dialog.waitFor({ state: 'detached' });
   await panel.waitForFunction(() => document.querySelectorAll('.admin-organization-card').length === 5);
 
   await gotoHash(panel, 'campanas', '.admin-campaign-card');
   assert.equal(await panel.locator('.admin-campaign-card').count(), 4);
+  // Contacto WhatsApp: solo administración/moderación lo configura; validación y publicación.
+  await panel.locator('[data-action="edit-campaign"][data-campaign-id="manabi-agua"]').click();
+  dialog = panel.locator('dialog[open]');
+  assert.equal(await dialog.locator('[name="whatsappNumero"]').count(), 1);
+  assert.match(await dialog.locator('[name="whatsappNumero"]').inputValue(), /593000000000/);
+  await dialog.locator('[name="whatsappNumero"]').fill('123');
+  await dialog.getByRole('button', { name: /Guardar cambios/i }).click();
+  await panel.waitForTimeout(300);
+  assert.match(await dialog.locator('.form-error').innerText(), /8 y 15 dígitos/);
+  await dialog.locator('[name="whatsappNumero"]').fill('+593 98 765 4321');
+  await dialog.locator('[name="whatsappContacto"]').fill('Equipo E2E · Manabí');
+  await dialog.locator('[name="whatsappMensaje"]').fill('Hola, quiero coordinar un aporte para Agua limpia para Manabí.');
+  await dialog.getByRole('button', { name: /Guardar cambios/i }).click();
+  await dialog.waitFor({ state: 'detached' });
+  await panel.waitForTimeout(400);
+  const adminWhatsapp = await panel.evaluate(() => JSON.parse(localStorage.getItem('cuenta-clara:demo:v3')).campaigns.find((entry) => entry.id === 'manabi-agua').whatsapp);
+  assert.equal(adminWhatsapp.numero, '593987654321');
+  assert.equal(adminWhatsapp.contacto, 'Equipo E2E · Manabí');
+  await publicPage.goto(base + '/campana.html?id=manabi-agua', { waitUntil: 'networkidle' });
+  await publicPage.locator('[data-whatsapp-channel]').waitFor();
+  assert.match(await publicPage.locator('[data-whatsapp-channel]').innerText(), /Equipo E2E · Manabí/);
+  assert.equal(await publicPage.locator('a[href^="https://wa.me/"]').count(), 3);
+  const waHref = await publicPage.locator('.help-whatsapp a[href^="https://wa.me/"]').getAttribute('href');
+  assert.ok(waHref.startsWith('https://wa.me/593987654321?text='));
+  assert.match(decodeURIComponent(waHref), /Hola, quiero coordinar un aporte/);
+  assert.equal(await publicPage.locator('a[href^="https://wa.me/"]').first().getAttribute('target'), '_blank');
+  // Vaciar solo el número oculta el botón: el canal se guarda como null.
+  await panel.locator('[data-action="edit-campaign"][data-campaign-id="manabi-agua"]').click();
+  dialog = panel.locator('dialog[open]');
+  await dialog.locator('[name="whatsappNumero"]').fill('');
+  await dialog.getByRole('button', { name: /Guardar cambios/i }).click();
+  await dialog.waitFor({ state: 'detached' });
+  await panel.waitForTimeout(400);
+  assert.equal(await panel.evaluate(() => JSON.parse(localStorage.getItem('cuenta-clara:demo:v3')).campaigns.find((entry) => entry.id === 'manabi-agua').whatsapp), null);
+  await publicPage.reload({ waitUntil: 'networkidle' });
+  assert.equal(await publicPage.locator('a[href^="https://wa.me/"]').count(), 0);
+  assert.equal(await publicPage.locator('[data-whatsapp-channel]').count(), 0);
+  // Restaura el canal para las pruebas posteriores de moderación.
+  await panel.locator('[data-action="edit-campaign"][data-campaign-id="manabi-agua"]').click();
+  dialog = panel.locator('dialog[open]');
+  await dialog.locator('[name="whatsappNumero"]').fill('+593 98 765 4321');
+  await dialog.locator('[name="whatsappContacto"]').fill('Equipo E2E · Manabí');
+  await dialog.locator('[name="whatsappMensaje"]').fill('Hola, quiero coordinar un aporte para Agua limpia para Manabí.');
+  await dialog.getByRole('button', { name: /Guardar cambios/i }).click();
+  await dialog.waitFor({ state: 'detached' });
+  await panel.waitForTimeout(400);
   await panel.locator('[data-action="new-campaign"]').click();
   dialog = panel.locator('dialog[open]');
-  await dialog.locator('[name="titulo"]').fill('Jornada E2E v0.2');
+  await dialog.locator('[name="titulo"]').fill('Jornada E2E v0.3');
   await dialog.locator('[name="provincia"]').fill('Guayas');
   await dialog.locator('[name="zona"]').fill('Daule · zona de prueba');
   await dialog.locator('[name="organizacionId"]').selectOption('manos-guayas');
@@ -212,9 +262,10 @@ try {
   await dialog.getByRole('button', { name: /Crear campaña/i }).click();
   await dialog.waitFor({ state: 'detached' });
   await panel.waitForFunction(() => document.querySelectorAll('.admin-campaign-card').length === 5);
-  const draftCard = panel.locator('.admin-campaign-card', { hasText: 'Jornada E2E v0.2' });
+  const draftCard = panel.locator('.admin-campaign-card', { hasText: 'Jornada E2E v0.3' });
   assert.match(await draftCard.innerText(), /Borrador/);
   assert.match(await draftCard.innerText(), /No visible en el portal/);
+  await publicPage.goto(base + '/index.html', { waitUntil: 'networkidle' });
   await publicPage.waitForTimeout(300);
   assert.equal(await publicPage.locator('.campaign-card').count(), 4);
   await draftCard.locator('[data-action="edit-campaign"]').click();
@@ -223,9 +274,11 @@ try {
   await dialog.getByRole('button', { name: /Guardar cambios/i }).click();
   await dialog.waitFor({ state: 'detached' });
   await publicPage.waitForFunction(() => document.querySelectorAll('.campaign-card').length === 5, null, { timeout: 5000 });
-  const newCampaignId = await panel.evaluate(() => JSON.parse(localStorage.getItem('cuenta-clara:demo:v2')).campaigns.find((campaign) => campaign.titulo === 'Jornada E2E v0.2').id);
+  const newCampaignId = await panel.evaluate(() => JSON.parse(localStorage.getItem('cuenta-clara:demo:v3')).campaigns.find((campaign) => campaign.titulo === 'Jornada E2E v0.3').id);
   await publicPage.goto(base + '/campana.html?id=' + encodeURIComponent(newCampaignId), { waitUntil: 'networkidle' });
-  assert.equal(await publicPage.locator('h1').innerText(), 'Jornada E2E v0.2');
+  assert.equal(await publicPage.locator('h1').innerText(), 'Jornada E2E v0.3');
+  assert.equal(await publicPage.locator('a[href^="https://wa.me/"]').count(), 0);
+  assert.equal(await publicPage.locator('[data-whatsapp-channel]').count(), 0);
   assert.match(await publicPage.locator('.help-center').innerText(), /Centro de prueba/);
 
   console.log('6. Editor: alcance por organización, registro y circuito de moderación');
@@ -237,18 +290,37 @@ try {
   await gotoHash(panel, 'campanas', '.admin-campaign-card');
   assert.equal(await panel.locator('.admin-campaign-card').count(), 1);
   assert.match(await panel.locator('.admin-campaign-card h3').innerText(), /Agua limpia para Manabí/);
+  // El editor/a ve el canal en solo lectura y no puede modificarlo ni borrarlo.
+  await panel.locator('[data-action="edit-campaign"][data-campaign-id="manabi-agua"]').click();
+  dialog = panel.locator('dialog[open]');
+  assert.equal(await dialog.locator('[name="whatsappNumero"]').count(), 0);
+  assert.match(await dialog.locator('.admin-whatsapp-readonly').innerText(), /Solo administración o moderación/);
+  assert.match(await dialog.locator('.admin-whatsapp-readonly').innerText(), /Equipo E2E · Manabí/);
+  await dialog.getByRole('button', { name: /Guardar cambios/i }).click();
+  await dialog.waitFor({ state: 'detached' });
+  await panel.waitForTimeout(400);
+  assert.equal(await panel.evaluate(() => JSON.parse(localStorage.getItem('cuenta-clara:demo:v3')).campaigns.find((entry) => entry.id === 'manabi-agua').whatsapp.contacto), 'Equipo E2E · Manabí');
   await gotoHash(panel, 'equipo');
   await panel.getByText('Acceso reservado').waitFor();
   await gotoHash(panel, 'donaciones', '.admin-table');
   await panel.getByRole('button', { name: /Registrar donación/i }).first().click();
   dialog = panel.locator('dialog[open]');
   await dialog.locator('[name="campaign"]').selectOption('manabi-agua');
-  await dialog.locator('[name="donor"]').fill('Donante E2E v0.2');
+  await dialog.locator('[name="donor"]').fill('Donante E2E v0.3');
   await dialog.locator('[name="amount"]').fill('100');
   await dialog.locator('[name="message"]').fill('Registro para probar la moderación por roles.');
-  await dialog.getByRole('button', { name: /Guardar donación/i }).click();
+  assert.equal(await dialog.locator('[name="downloadActa"]').isChecked(), true);
+  const [actaDownload] = await Promise.all([
+    panel.waitForEvent('download', { timeout: 25000 }),
+    dialog.getByRole('button', { name: /Guardar donación/i }).click()
+  ]);
   await dialog.waitFor({ state: 'detached' });
-  let row = panel.locator('.admin-table tbody tr', { hasText: 'Donante E2E v0.2' }).first();
+  const actaBytes = await fs.readFile(await actaDownload.path());
+  assert.equal(actaBytes.subarray(0, 5).toString(), '%PDF-');
+  assert.ok(actaBytes.length > 8000, 'El acta PDF debe tener contenido suficiente.');
+  assert.match(actaDownload.suggestedFilename(), /^acta-donacion-acta-cc-\d{8}-[0-9a-f]{6}\.pdf$/);
+  await panel.locator('.toast', { hasText: 'Acta' }).last().waitFor();
+  let row = panel.locator('.admin-table tbody tr', { hasText: 'Donante E2E v0.3' }).first();
   assert.match(await row.innerText(), /Por verificar/);
   await row.getByRole('button', { name: 'Ver' }).click();
   dialog = panel.locator('dialog[open]');
@@ -256,15 +328,28 @@ try {
   assert.equal(await dialog.locator('[data-edit-record]').count(), 1);
   assert.match(await dialog.locator('.dialog-body').innerText(), /bandeja de moderación/);
   await dialog.locator('[data-dialog-close]').last().click();
-  const recordId = await panel.evaluate(() => JSON.parse(localStorage.getItem('cuenta-clara:demo:v2')).moneyDonations.find((record) => record.donor === 'Donante E2E v0.2').id);
-  let audit = await panel.evaluate((id) => { const record = JSON.parse(localStorage.getItem('cuenta-clara:demo:v2')).moneyDonations.find((entry) => entry.id === id); return { status: record.reviewStatus, actions: record.audit.map((entry) => entry.action) }; }, recordId);
+  const recordId = await panel.evaluate(() => JSON.parse(localStorage.getItem('cuenta-clara:demo:v3')).moneyDonations.find((record) => record.donor === 'Donante E2E v0.3').id);
+  let audit = await panel.evaluate((id) => { const record = JSON.parse(localStorage.getItem('cuenta-clara:demo:v3')).moneyDonations.find((entry) => entry.id === id); return { status: record.reviewStatus, actions: record.audit.map((entry) => entry.action) }; }, recordId);
   assert.equal(audit.status, 'pendiente');
   assert.deepEqual(audit.actions, ['created']);
 
   await logoutPanel(panel);
   await loginDemo(panel, 1);
+  // La moderación global también puede configurar el contacto de una campaña.
+  await gotoHash(panel, 'campanas', '.admin-campaign-card');
+  assert.equal(await panel.locator('.admin-campaign-card').count(), 5);
+  await panel.locator('[data-action="edit-campaign"][data-campaign-id="manabi-agua"]').click();
+  dialog = panel.locator('dialog[open]');
+  assert.equal(await dialog.locator('[name="whatsappNumero"]').count(), 1);
+  await dialog.locator('[name="whatsappContacto"]').fill('Moderación E2E · Manabí');
+  await dialog.getByRole('button', { name: /Guardar cambios/i }).click();
+  await dialog.waitFor({ state: 'detached' });
+  await panel.waitForTimeout(400);
+  assert.equal(await panel.evaluate(() => JSON.parse(localStorage.getItem('cuenta-clara:demo:v3')).campaigns.find((entry) => entry.id === 'manabi-agua').whatsapp.contacto), 'Moderación E2E · Manabí');
+  await publicPage.goto(base + '/campana.html?id=manabi-agua', { waitUntil: 'networkidle' });
+  assert.match(await publicPage.locator('[data-whatsapp-channel]').innerText(), /Moderación E2E · Manabí/);
   await gotoHash(panel, 'donaciones', '.admin-table');
-  row = panel.locator('.admin-table tbody tr', { hasText: 'Donante E2E v0.2' }).first();
+  row = panel.locator('.admin-table tbody tr', { hasText: 'Donante E2E v0.3' }).first();
   await row.getByRole('button', { name: 'Revisar' }).click();
   dialog = panel.locator('dialog[open]');
   assert.equal(await dialog.locator('[data-confirm-verify]').count(), 1);
@@ -274,7 +359,7 @@ try {
   await dialog.locator('[name="reason"]').fill('Falta confirmar el comprobante de la transferencia.');
   await dialog.getByRole('button', { name: /Devolver con observaciones/i }).click();
   await dialog.waitFor({ state: 'detached' });
-  audit = await panel.evaluate((id) => { const record = JSON.parse(localStorage.getItem('cuenta-clara:demo:v2')).moneyDonations.find((entry) => entry.id === id); return { status: record.reviewStatus, reason: record.rejectionReason, actions: record.audit.map((entry) => entry.action) }; }, recordId);
+  audit = await panel.evaluate((id) => { const record = JSON.parse(localStorage.getItem('cuenta-clara:demo:v3')).moneyDonations.find((entry) => entry.id === id); return { status: record.reviewStatus, reason: record.rejectionReason, actions: record.audit.map((entry) => entry.action) }; }, recordId);
   assert.equal(audit.status, 'rechazado');
   assert.match(audit.reason, /comprobante/);
   assert.deepEqual(audit.actions, ['created', 'rejected']);
@@ -282,7 +367,7 @@ try {
   await logoutPanel(panel);
   await loginCredentials(panel, 'editora.e2e@cuentaclara.ec', 'E2eEditora2026!');
   await gotoHash(panel, 'donaciones', '.admin-table');
-  row = panel.locator('.admin-table tbody tr', { hasText: 'Donante E2E v0.2' }).first();
+  row = panel.locator('.admin-table tbody tr', { hasText: 'Donante E2E v0.3' }).first();
   assert.match(await row.innerText(), /Con observaciones/);
   await row.getByRole('button', { name: 'Ver' }).click();
   dialog = panel.locator('dialog[open]');
@@ -293,9 +378,10 @@ try {
   assert.equal(await dialog.locator('[name="amount"]').inputValue(), '100');
   await dialog.locator('[name="amount"]').fill('125');
   await dialog.locator('[name="message"]').fill('Corregido: comprobante confirmado.');
+  await disableActaDownload(dialog);
   await dialog.getByRole('button', { name: /Guardar corrección/i }).click();
   await dialog.waitFor({ state: 'detached' });
-  audit = await panel.evaluate((id) => { const record = JSON.parse(localStorage.getItem('cuenta-clara:demo:v2')).moneyDonations.find((entry) => entry.id === id); return { status: record.reviewStatus, amount: record.amount, actions: record.audit.map((entry) => entry.action) }; }, recordId);
+  audit = await panel.evaluate((id) => { const record = JSON.parse(localStorage.getItem('cuenta-clara:demo:v3')).moneyDonations.find((entry) => entry.id === id); return { status: record.reviewStatus, amount: record.amount, actions: record.audit.map((entry) => entry.action) }; }, recordId);
   assert.equal(audit.status, 'pendiente');
   assert.equal(audit.amount, 125);
   assert.deepEqual(audit.actions, ['created', 'rejected', 'resubmitted']);
@@ -303,19 +389,28 @@ try {
   await logoutPanel(panel);
   await loginDemo(panel, 1);
   await gotoHash(panel, 'donaciones', '.admin-table');
-  row = panel.locator('.admin-table tbody tr', { hasText: 'Donante E2E v0.2' }).first();
+  row = panel.locator('.admin-table tbody tr', { hasText: 'Donante E2E v0.3' }).first();
   await row.getByRole('button', { name: 'Revisar' }).click();
   dialog = panel.locator('dialog[open]');
+  assert.equal(await dialog.locator('[data-download-acta]').count(), 1);
+  const [detailActaDownload] = await Promise.all([
+    panel.waitForEvent('download', { timeout: 25000 }),
+    dialog.locator('[data-download-acta]').click()
+  ]);
+  const detailActaBytes = await fs.readFile(await detailActaDownload.path());
+  assert.equal(detailActaBytes.subarray(0, 5).toString(), '%PDF-');
+  assert.match(detailActaDownload.suggestedFilename(), /^acta-donacion-acta-cc-/);
+  await panel.locator('.toast', { hasText: 'Acta PDF descargada' }).last().waitFor();
   await dialog.locator('[data-confirm-verify]').click();
   await dialog.waitFor({ state: 'detached' });
-  audit = await panel.evaluate((id) => { const record = JSON.parse(localStorage.getItem('cuenta-clara:demo:v2')).moneyDonations.find((entry) => entry.id === id); return { status: record.reviewStatus, verifiedBy: record.verifiedBy, actions: record.audit.map((entry) => entry.action) }; }, recordId);
+  audit = await panel.evaluate((id) => { const record = JSON.parse(localStorage.getItem('cuenta-clara:demo:v3')).moneyDonations.find((entry) => entry.id === id); return { status: record.reviewStatus, verifiedBy: record.verifiedBy, actions: record.audit.map((entry) => entry.action) }; }, recordId);
   assert.equal(audit.status, 'verificado');
   assert.equal(audit.verifiedBy, 'usr-moderator');
   assert.deepEqual(audit.actions, ['created', 'rejected', 'resubmitted', 'verified']);
   await publicPage.goto(base + '/index.html', { waitUntil: 'networkidle' });
   await publicPage.waitForFunction(() => document.querySelector('[data-stat="raised"]').textContent.includes('42.285'), null, { timeout: 6000 });
   assert.equal((await publicPage.locator('[data-stat="raised"]').first().innerText()).trim(), '$42.285');
-  assert.match(await publicPage.locator('.proof-card').first().innerText(), /Donante E2E v0.2/);
+  assert.match(await publicPage.locator('.proof-card').first().innerText(), /Donante E2E v0.3/);
 
   console.log('7. Inventario en especie: entrada, control de stock, entrega y verificación');
   await logoutPanel(panel);
@@ -327,10 +422,11 @@ try {
   await panel.locator('[data-action="new-donation"][data-kind="kind"]').click();
   dialog = panel.locator('dialog[open]');
   await dialog.locator('[name="campaign"]').selectOption('manabi-agua');
-  await dialog.locator('[name="donor"]').fill('Especie E2E v0.2');
+  await dialog.locator('[name="donor"]').fill('Especie E2E v0.3');
   await dialog.locator('[data-item-name]').fill('Kits de higiene');
   await dialog.locator('[data-item-qty]').fill('5');
   await dialog.locator('[data-item-unit]').selectOption('kits');
+  await disableActaDownload(dialog);
   await dialog.getByRole('button', { name: /Guardar donación/i }).click();
   await dialog.waitFor({ state: 'detached' });
 
@@ -339,7 +435,7 @@ try {
   await gotoHash(panel, 'donaciones', '.admin-tabs');
   await panel.locator('[data-action="donation-tab"][data-tab="kind"]').click();
   await panel.locator('.admin-tabs button.is-active', { hasText: 'En especie' }).waitFor();
-  row = panel.locator('.admin-table tbody tr', { hasText: 'Especie E2E v0.2' }).first();
+  row = panel.locator('.admin-table tbody tr', { hasText: 'Especie E2E v0.3' }).first();
   await row.getByRole('button', { name: 'Revisar' }).click();
   dialog = panel.locator('dialog[open]');
   await dialog.locator('[data-confirm-verify]').click();
@@ -354,13 +450,13 @@ try {
   await panel.locator('[data-action="new-delivery"][data-kind="kind"]').click();
   dialog = panel.locator('dialog[open]');
   await dialog.locator('[name="campaign"]').selectOption('manabi-agua');
-  await dialog.locator('[name="title"]').fill('Salida de prueba E2E v0.2');
+  await dialog.locator('[name="title"]').fill('Salida de prueba E2E v0.3');
   await dialog.locator('[name="destination"]').fill('Portoviejo · prueba');
   await dialog.locator('[data-item-name]').fill('Kits de higiene');
   await dialog.locator('[data-item-qty]').fill('9999');
   await dialog.locator('[data-item-unit]').selectOption('kits');
   await dialog.locator('[name="evidenceText"]').fill('Acta de prueba E2E.');
-  await dialog.locator('[name="reference"]').fill('E2E-SAL-V02');
+  await dialog.locator('[name="reference"]').fill('E2E-SAL-V03');
   await dialog.getByRole('button', { name: /Guardar entrega/i }).click();
   assert.match(await dialog.locator('.form-error').innerText(), /No hay inventario suficiente de Kits de higiene/);
   await dialog.locator('[data-item-qty]').fill('2');
@@ -370,7 +466,7 @@ try {
   await logoutPanel(panel);
   await loginDemo(panel, 1);
   await gotoHash(panel, 'entregas', '.admin-table tbody tr');
-  row = panel.locator('.admin-table tbody tr', { hasText: 'Salida de prueba E2E v0.2' }).first();
+  row = panel.locator('.admin-table tbody tr', { hasText: 'Salida de prueba E2E v0.3' }).first();
   await row.getByRole('button', { name: 'Revisar' }).click();
   dialog = panel.locator('dialog[open]');
   await dialog.locator('[data-confirm-verify]').click();
@@ -386,7 +482,7 @@ try {
   await gotoHash(panel, 'ajustes', '[data-action="export-backup"]');
   const [backupDownload] = await Promise.all([panel.waitForEvent('download'), panel.locator('[data-action="export-backup"]').click()]);
   const backup = JSON.parse(await fs.readFile(await backupDownload.path(), 'utf8'));
-  assert.equal(backup.version, 2);
+  assert.equal(backup.version, 3);
   assert.equal(backup.campaigns.length, 5);
   assert.equal(backup.organizations.length, 5);
   assert.equal(backup.moneyDonations.length, 49);
@@ -400,7 +496,83 @@ try {
   assert.equal((await panel.locator('.admin-kpi-value').first().innerText()).trim(), '$42.285');
   assert.equal(await panel.locator('.admin-pending-row').count(), 5);
 
-  console.log('9. Accesibilidad automatizada con axe-core (11 vistas)');
+
+  console.log('9. Offline: registro sin conexión, acta local, cola persistente y sincronización automática');
+  const offlineContext = await browser.newContext({ viewport: { width: 1440, height: 1000 }, locale: 'es-EC', acceptDownloads: true });
+  const offPage = await offlineContext.newPage();
+  const offlinePageErrors = [];
+  offPage.on('pageerror', (error) => offlinePageErrors.push(error.message));
+  await offPage.goto(base + '/panel.html#donaciones', { waitUntil: 'networkidle' });
+  await loginDemo(offPage, 0);
+  const swReady = await offPage.evaluate(async () => {
+    if (!('serviceWorker' in navigator)) return false;
+    const registration = await Promise.race([navigator.serviceWorker.ready, new Promise((resolve) => setTimeout(() => resolve(null), 12000))]);
+    return Boolean(registration && registration.active);
+  });
+  assert.equal(swReady, true, 'El service worker debe quedar activo.');
+  if (!(await offPage.evaluate(() => Boolean(navigator.serviceWorker.controller)))) {
+    await offPage.reload({ waitUntil: 'networkidle' });
+    await offPage.locator('#admin-top-title').waitFor();
+    await offPage.waitForTimeout(500);
+  }
+  await offlineContext.setOffline(true);
+  await offPage.waitForFunction(() => navigator.onLine === false, null, { timeout: 8000 });
+  await offPage.locator('#sync-banner').waitFor({ state: 'visible', timeout: 8000 });
+  assert.match(await offPage.locator('#sync-banner').innerText(), /Sin conexión/);
+  await offPage.locator('[data-action="new-donation"]').first().click();
+  dialog = offPage.locator('dialog[open]');
+  await dialog.locator('[name="campaign"]').selectOption('manabi-agua');
+  await dialog.locator('[name="donor"]').fill('Donante Offline E2E');
+  await dialog.locator('[name="amount"]').fill('35');
+  await dialog.locator('[name="message"]').fill('Registrado en campo sin conexión.');
+  await dialog.locator('[name="date"]').fill('2026-12-28');
+  // La donación es anónima: el nombre y el mensaje no deben persistir en la cola.
+  await dialog.locator('[name="anonymous"]').check();
+  assert.equal(await dialog.locator('[name="downloadActa"]').isChecked(), true);
+  const [offlineActa] = await Promise.all([
+    offPage.waitForEvent('download', { timeout: 25000 }),
+    dialog.getByRole('button', { name: /Guardar donación/i }).click()
+  ]);
+  await dialog.waitFor({ state: 'detached' });
+  const offlineActaBytes = await fs.readFile(await offlineActa.path());
+  assert.equal(offlineActaBytes.subarray(0, 5).toString(), '%PDF-');
+  assert.ok(offlineActaBytes.length > 8000, 'El acta debe generarse sin conexión.');
+  const pendingOffline = await offPage.evaluate(() => JSON.parse(localStorage.getItem('cuenta-clara:outbox:v1') || '[]'));
+  assert.equal(pendingOffline.length, 1);
+  assert.equal(pendingOffline[0].type, 'donation.create');
+  assert.equal(pendingOffline[0].collection, 'moneyDonations');
+  assert.equal(pendingOffline[0].payload.anonymous, true);
+  assert.equal(pendingOffline[0].payload.donor, '');
+  assert.equal(pendingOffline[0].payload.message, '');
+  assert.equal(JSON.stringify(pendingOffline).includes('Donante Offline E2E'), false);
+  assert.equal(JSON.stringify(pendingOffline).includes('Registrado en campo sin conexión.'), false);
+  assert.match(await offPage.locator('#sync-banner').innerText(), /1 cambio en cola/);
+  // Recarga sin conexión: el service worker sirve el panel y la cola sigue guardada.
+  await offPage.reload({ waitUntil: 'domcontentloaded' });
+  await offPage.locator('#admin-top-title').waitFor({ timeout: 15000 });
+  await offPage.waitForFunction(() => (document.getElementById('sync-banner')?.innerText || '').includes('1 cambio en cola'), null, { timeout: 10000 });
+  assert.equal(await offPage.evaluate(() => JSON.parse(localStorage.getItem('cuenta-clara:outbox:v1') || '[]').length), 1);
+  // El portal público también carga desde la caché y avisa que está sin conexión.
+  const offlinePublic = await offlineContext.newPage();
+  offlinePublic.on('pageerror', (error) => offlinePageErrors.push(error.message));
+  await offlinePublic.goto(base + '/index.html', { waitUntil: 'domcontentloaded' });
+  await offlinePublic.locator('.campaign-card').first().waitFor({ timeout: 10000 });
+  assert.match(await offlinePublic.locator('.connectivity-strip').innerText(), /Sin conexión/);
+  await offlinePublic.close();
+  // Vuelve la señal: la cola se vacía sola.
+  await offlineContext.setOffline(false);
+  await offPage.waitForFunction(() => JSON.parse(localStorage.getItem('cuenta-clara:outbox:v1') || '[]').length === 0, null, { timeout: 15000 });
+  await offPage.waitForFunction(() => (document.getElementById('sync-banner')?.innerText || '').includes('Cambios sincronizados'), null, { timeout: 8000 });
+  await gotoHash(offPage, 'ajustes', '#settings-sync-card');
+  const syncCardText = await offPage.locator('#settings-sync-card').innerText();
+  assert.match(syncCardText, /Trabajo sin conexión/);
+  assert.match(syncCardText, /Cola de salida\s+0/);
+  assert.match(syncCardText, /En línea/);
+  assert.match(syncCardText, /Service Worker/);
+  assert.deepEqual(offlinePageErrors, [], 'Errores de página durante la prueba offline.');
+  await offlineContext.close();
+
+  console.log('10. Accesibilidad automatizada con axe-core (11 vistas)');
   const a11yPage = await context.newPage(); watch(a11yPage, 'accesibilidad');
   const a11yTargets = [
     ['inicio', 'index.html'], ['transparencia', 'transparencia.html'], ['campaña', 'campana.html?id=manabi-agua'],
@@ -414,7 +586,7 @@ try {
   }
   await a11yPage.close();
 
-  console.log('10. Restablecimiento de la demo y cierre de sesión');
+  console.log('11. Restablecimiento de la demo y cierre de sesión');
   await gotoHash(panel, 'ajustes', '[data-action="reset-demo"]');
   await panel.locator('[data-action="reset-demo"]').click();
   const confirm = panel.locator('dialog[open]');
@@ -423,12 +595,15 @@ try {
   await panel.waitForURL((url) => isAccessUrl(url) && String(url).includes('reset=1'), { timeout: 10000 });
   await panel.locator('#access-notice').waitFor();
   assert.match(await panel.locator('#access-notice').innerText(), /restablecieron/);
-  assert.equal(await panel.evaluate(() => JSON.parse(localStorage.getItem('cuenta-clara:demo:v2')).campaigns.length), 4);
+  assert.equal(await panel.evaluate(() => JSON.parse(localStorage.getItem('cuenta-clara:demo:v3')).campaigns.length), 4);
+  assert.equal(await panel.evaluate(() => JSON.parse(localStorage.getItem('cuenta-clara:outbox:v1') || '[]').length), 0);
 
-  console.log('11. Móvil: sin desbordamiento, login, panel y menú');
+  console.log('12. Móvil: sin desbordamiento, login, panel y menú');
   const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'es-EC', isMobile: true, hasTouch: true });
   const mobilePage = await mobile.newPage(); watch(mobilePage, 'móvil');
   await mobilePage.goto(base + '/campana.html?id=manabi-agua', { waitUntil: 'networkidle' });
+  await mobilePage.locator('[data-whatsapp-channel]').waitFor();
+  assert.ok(await mobilePage.locator('a[href^="https://wa.me/"]').count() >= 1);
   assert.equal(await mobilePage.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 0);
   await mobilePage.goto(base + '/index.html', { waitUntil: 'networkidle' });
   await mobilePage.locator('.menu-toggle').click();
@@ -445,7 +620,7 @@ try {
   await mobile.close();
 
   assert.deepEqual(pageErrors, [], 'Errores de página/consola durante la prueba');
-  console.log('E2E OK · 11 grupos de comprobaciones superados (incluye 11 vistas sin violaciones de axe-core).');
+  console.log('E2E OK · 12 grupos de comprobaciones superados (incluye 11 vistas sin violaciones de axe-core).');
 } finally {
   if (browser) await browser.close();
   await new Promise((resolve) => server.close(resolve));

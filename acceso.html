@@ -8,6 +8,13 @@
   <meta name="theme-color" content="#052f2b">
   <meta name="robots" content="noindex">
   <link rel="icon" type="image/svg+xml" href="assets/img/favicon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Cuenta Clara">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..650&family=Manrope:wght@400;500;600;650;700;750;800&display=swap" rel="stylesheet">
@@ -23,9 +30,9 @@
   <main class="access-main" id="contenido">
     <div class="container access-layout">
       <section class="access-pitch" aria-labelledby="access-title">
-        <span class="eyebrow">Panel de gestión · v0.2</span>
+        <span class="eyebrow">Panel de gestión · v0.3</span>
         <h1 id="access-title">Entra. Revisa.<br><em>Rinde cuentas.</em></h1>
-        <p class="access-lead">Un solo lugar para que los equipos de cada organización registren su ayuda, publiquen sus campañas y dejen que otra persona revise lo que se vuelve público.</p>
+        <p class="access-lead">Un solo lugar para que los equipos de cada organización registren su ayuda, publiquen sus campañas, coordinen el contacto por WhatsApp y rindan cuentas incluso desde el campo.</p>
         <div class="access-points">
           <article class="access-point">
             <span class="access-point-icon">01</span>
@@ -37,7 +44,7 @@
           </article>
           <article class="access-point">
             <span class="access-point-icon">03</span>
-            <div><strong>Tu organización, tus datos</strong><p>Editores y moderadores solo ven las campañas y movimientos de su organización. Administración puede acompañar a todas.</p></div>
+            <div><strong>Tu organización, tus datos</strong><p>Editores y moderadores de organización ven solo su ámbito; administración y moderación global acompañan a todas las organizaciones.</p></div>
           </article>
         </div>
         <p class="access-back"><a class="link-arrow" href="index.html"><svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg> Volver al portal público</a></p>
@@ -76,7 +83,7 @@
             </div>
             <div class="demo-account-list" id="demo-account-list"></div>
           </div>
-          <p class="access-fine">v0.2 usa autenticación local de demostración: las cuentas y los datos viven solo en este navegador. No escribas contraseñas reales. Para operar en producción se requiere conectar un proveedor de identidad y una base de datos; consulta la documentación.</p>
+          <p class="access-fine">v0.3 usa autenticación local de demostración: las cuentas, los datos y la cola offline viven solo en este navegador. No escribas contraseñas reales. Para operar en producción se requiere conectar un proveedor de identidad y una base de datos con RLS; consulta la guía de producción.</p>
         </div>
       </section>
     </div>

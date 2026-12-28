@@ -1,6 +1,6 @@
-# Operación, accesos y moderación · v0.2
+# Operación, accesos, WhatsApp y trabajo offline · v0.3
 
-Esta guía describe cómo se usa y mantiene Cuenta Clara v0.2. La versión publicada funciona en **modo local de demostración**: los datos, las cuentas y las sesiones viven en el navegador. Para operar con personas reales hace falta conectar un backend de identidad y datos (ver la sección 9).
+Esta guía describe cómo se usa y mantiene Cuenta Clara v0.3. La versión publicada funciona en **modo local de demostración**: los datos, las cuentas, las sesiones y la cola offline viven en el navegador. Para operar con personas reales hace falta conectar un backend de identidad y datos (ver la sección 10 y la [guía de producción](produccion-cloudflare.md)).
 
 ## 1. Publicación del sitio
 
@@ -9,6 +9,8 @@ Esta guía describe cómo se usa y mantiene Cuenta Clara v0.2. La versión publi
 - En **Settings → Pages**, el origen debe ser **GitHub Actions**.
 - URL pública: [https://nelsonojeda78.github.io/cuenta-clara/](https://nelsonojeda78.github.io/cuenta-clara/).
 - No hay compilación. Si una página se ve vieja tras el deploy, comprueba que el workflow esté verde y recarga sin caché.
+- La PWA se sirve desde la raíz. Si cambias assets, sube `VERSION` en `sw.js` y `SW_CACHE_VERSION` en `assets/js/offline.js`; si no, los navegadores que ya instalaron la app pueden seguir usando la versión anterior hasta que el service worker se actualice.
+- El service worker requiere HTTPS o `localhost`. En GitHub Pages el sitio ya es HTTPS. En local, usa `http://127.0.0.1:8765`.
 - Si cambia el repo, actualiza `assets/js/config.js` y las URLs de documentación.
 
 ## 2. Acceso y cuentas
@@ -20,10 +22,12 @@ La pantalla de acceso es `acceso.html`. Si visitas `panel.html` sin sesión, se 
 | Rol | Ámbito | Puede | No puede |
 | --- | --- | --- | --- |
 | **Administración** (`admin`) | Todas las organizaciones | Gestionar equipo y organizaciones, crear/editar campañas, registrar movimientos, moderar (salvo los propios), exportar/importar respaldo y restablecer la demo | Verificar o moderar un registro creado por su propia cuenta |
-| **Moderación** (`moderator`) | Global (`organizationId: null`) o una organización | Revisar, verificar, rechazar y retirar verificación en su ámbito; editar campañas de su organización/globales | Crear donaciones o entregas; verificar registros propios; gestionar equipo u organizaciones |
-| **Editor/a** (`editor`) | Su organización obligatoria | Crear y editar campañas de su organización, registrar donaciones/entregas y corregir las propias pendientes o rechazadas | Verificar, rechazar, retirar publicaciones; gestionar equipo u organizaciones |
+| **Moderación** (`moderator`) | Global (`organizationId: null`) o una organización | Revisar, verificar, rechazar y retirar verificación en su ámbito; editar campañas de su organización/globales; configurar su contacto por WhatsApp | Crear donaciones o entregas; verificar registros propios; gestionar equipo u organizaciones |
+| **Editor/a** (`editor`) | Su organización obligatoria | Crear y editar campañas de su organización, registrar donaciones/entregas y corregir las propias pendientes o rechazadas | Verificar, rechazar, retirar publicaciones; gestionar equipo u organizaciones; configurar o borrar el WhatsApp de la campaña |
 
 Un/a moderador/a global (`organizationId` vacío) ve todas las organizaciones. Un editor nunca puede quedar sin organización.
+
+Moderación global puede editar campañas de cualquier organización y configurar su WhatsApp, pero **no eliminarlas**; la eliminación de una campaña sin movimientos queda reservada a administración o a editor/a o moderador/a con organización propia.
 
 ### Cuentas demo
 
@@ -59,7 +63,7 @@ Solo administración ve **Equipo y organizaciones** en la barra lateral.
 
 - **Nueva organización:** nombre, iniciales, tipo, base territorial y descripción. El ID se genera desde el nombre.
 - **Editar organización:** cambia los datos visibles de sus campañas y el nombre que ve su equipo.
-- No hay borrado de organizaciones en v0.2 para evitar dejar cuentas o campañas huérfanas.
+- No hay borrado de organizaciones en v0.3 para evitar dejar cuentas o campañas huérfanas.
 
 ## 4. Gestión de campañas
 
@@ -77,10 +81,31 @@ Reglas:
 - Solo una campaña `activa` permite registrar donaciones o entregas.
 - No se puede volver a `borrador` una campaña con movimientos; usar `pausada` o `finalizada`.
 - Solo se puede **eliminar** una campaña sin movimientos. La confirmación es destructiva.
-- Administración puede elegir cualquier organización; editor/a o moderación solo la propia.
-- Los campos editables son título, provincia, zona, organización (solo admin), categoría, tema visual, estado, meta USD, inicio, resumen, historia (párrafos), prioridades (separadas por coma), contexto y centros de acopio.
+- Administración puede elegir cualquier organización; editor/a o moderación solo la propia. Moderación global edita campañas de cualquier organización conservando la organización de la campaña.
+- Los campos editables son título, provincia, zona, organización (solo admin), categoría, tema visual, estado, meta USD, inicio, resumen, historia (párrafos), prioridades (separadas por coma), contexto, centros de acopio y **contacto por WhatsApp** (solo administración o moderación).
 - Centros de acopio: una línea por centro con formato `Nombre | Horario | Qué recibe`. Hasta 8 centros.
 - Cada cambio guarda `actualizadoPor` y `actualizadoEn`.
+
+### Contacto por WhatsApp de la campaña
+
+El bloque **Contacto por WhatsApp** aparece en el formulario de campaña para administración y moderación. Un editor/a ve un aviso con el canal actual y no puede cambiarlo; si guarda otros cambios, el canal se conserva. Una campaña nueva creada por un editor/a queda sin canal.
+
+1. Escribe el **número** con código de país y sin `+` (8–15 dígitos; por ejemplo `593 99 123 4567`). El store elimina espacios y guiones; rechaza números que empiecen por 0. Deja el número vacío para ocultar el botón: el canal se guarda como vacío aunque queden el contacto o el mensaje en el formulario.
+2. Escribe el **contacto** que atiende (2–80 caracteres): persona, equipo u organización. Se muestra en la página pública.
+3. Opcionalmente, un **mensaje prellenado** (máx. 300). Si lo dejas vacío se usará: “Hola, quisiera coordinar un donativo (monetario o en especie) para la campaña … que vi en Cuenta Clara. ¿Me indican cómo hacerlo?”.
+4. Guarda. El botón **Contáctanos por WhatsApp** aparece en la página pública solo si la campaña está **activa**. Al pausarla o finalizarla desaparece, pero la configuración se conserva.
+5. Abre el enlace y comprueba que el número y el mensaje sean los correctos antes de difundir la campaña.
+
+**Buenas prácticas:** usa una línea institucional, no el número personal de una persona voluntaria; verifica que quien atiende aceptó ese canal; no prometas pagos, entregas ni exenciones tributarias en el mensaje. La conversación y cualquier coordinación de dinero ocurren en WhatsApp, fuera de Cuenta Clara. Los números de la semilla son ficticios (`593000000000`) y la interfaz lo advierte.
+
+### Acta PDF de una donación
+
+- Al registrar una donación monetaria o en especie, la casilla **Descargar acta PDF al guardar** viene marcada. Si la dejas marcada, el navegador descarga `acta-donacion-acta-cc-…pdf`; la donación se guarda igualmente aunque la descarga falle.
+- También puedes abrir el registro con **Ver** (pendiente o con observaciones) o **Revisar** (moderación) y pulsar **Descargar acta PDF**. Las entregas no tienen acta.
+- El acta suele tener dos páginas: recepción (folio, estado, datos, detalle, evidencia y enlace) y reconocimiento (tres insignias, sello y firmas). Si hay muchos insumos, la tabla puede ocupar páginas adicionales antes del reconocimiento. El folio se deriva del ID y de la fecha de creación del registro, así que no cambia si luego se edita la fecha, se mueve de campaña o se verifica.
+- Si la donación es anónima, el acta muestra “Una mano solidaria” y omite el mensaje. La persona donante puede firmar el ejemplar impreso; la organización puede archivarlo como respaldo interno.
+- **No es un comprobante tributario, factura ni certificado deducible.** Si la organización necesita un recibo fiscal, debe emitirlo por sus medios legales y contables. El acta lo indica en cada página.
+- El PDF se genera en el dispositivo y no se envía ni se almacena en Cuenta Clara. Si trabajas en un equipo compartido, borra el archivo descargado al terminar.
 
 ## 5. Registro y moderación
 
@@ -121,14 +146,34 @@ Cada registro guarda `audit[]` con actor, fecha/hora, acción y detalle. Accione
 
 ## 7. Respaldo, importación y restablecimiento
 
-- **Ajustes → Exportar respaldo JSON** (solo administración): incluye campañas, organizaciones y las cuatro colecciones con sus estados y auditoría. **No incluye usuarios, hashes de contraseña ni sesión.**
-- **Importar respaldo:** valida que sea v2 y reemplaza los datos; las cuentas locales permanecen. Si el archivo referencia organizaciones que no existen, las cuentas pueden quedar sin ámbito válido. Importa solo respaldos propios y confiables.
-- **Restablecer demo:** descarta datos, campañas y organizaciones editadas, reinicia las cuentas demo y cierra la sesión. Redirige a `acceso.html?reset=1`.
+- **Ajustes → Exportar respaldo JSON** (solo administración): incluye campañas (con su canal de WhatsApp), organizaciones y las cuatro colecciones con sus estados y auditoría. **No incluye usuarios, hashes de contraseña, sesión, cola offline ni archivos.**
+- **Importar respaldo:** valida que sea **v3** y reemplaza los datos; las cuentas locales permanecen y la cola offline se vacía. Los respaldos v0.2 no se importan. Si el archivo referencia organizaciones que no existen, las cuentas pueden quedar sin ámbito válido. Importa solo respaldos propios y confiables.
+- **Restablecer demo:** descarta datos, campañas y organizaciones editadas, **vacía la cola offline**, reinicia las cuentas demo y cierra la sesión. Redirige a `acceso.html?reset=1`.
 - El almacenamiento local es por navegador y origen. Exporta antes de limpiar el navegador. La demo no sincroniza entre dispositivos.
 
-## 8. Modo GitHub heredado (solo lectura)
+## 8. Trabajo sin conexión y cola de salida
 
-El portal puede leer un libro publicado con issues verificados de GitHub cuando `demoMode: false`. En v0.2 ese modo es de **solo lectura** para el libro; la gestión de campañas, equipo y moderación v0.2 no se escribe en GitHub y el store local bloquea esas operaciones.
+La app es una PWA: el service worker guarda el app shell y jsPDF, y el portal muestra un aviso cuando no hay red. El panel permite seguir registrando donaciones y entregas; cada cambio se guarda en el estado local y se añade a la cola.
+
+### Cómo funciona en la práctica
+
+1. Abre el panel con conexión al menos una vez y espera a que el service worker quede activo. En **Ajustes → Trabajo sin conexión** debe figurar “Aplicación offline: Activa”.
+2. Si se corta la red, el banner del panel pasa a **Sin conexión** y el aviso público también aparece. No cierres la pestaña si puedes evitarlo; si se cierra, los datos y la cola siguen en este navegador.
+3. Registra la donación o entrega. El formulario guarda en local, genera el acta (si está marcada) y muestra cuántos cambios quedan en cola. La operación se conserva aunque recargues sin conexión.
+4. Al volver la señal, el evento `online` dispara el vaciado automático. El banner muestra **Sincronizando…** y luego **Cambios sincronizados**. También puedes pulsar **Sincronizar ahora** en Ajustes.
+5. Si una operación falla con red, se conserva marcada como error y se reprograma un reintento con espera creciente (5 s, 10 s… hasta 60 s) mientras la pestaña siga abierta; también se reintenta al recuperar la señal, al recargar o con **Sincronizar ahora**. El resto del lote espera para no alterar el orden.
+
+### Límites que debes conocer
+
+- **En la demo la sincronización es local.** El adaptador confirma los cambios contra el mismo almacenamiento del navegador. No viajan a otro dispositivo ni a otra persona. Es una simulación fiel de la cola, no un backend.
+- **En producción** hay que registrar un adaptador que llame a Supabase con el `id` de la operación como `client_mutation_id`. La [guía de producción](produccion-cloudflare.md) explica la RPC idempotente y el recibo de operaciones.
+- La cola contiene nombres, montos y mensajes. No uses equipos compartidos con datos reales y limpia la cola al restablecer la demo.
+- El service worker no cachea respuestas de Supabase porque aún no hay backend. Al conectarlo, no debe cachear sesiones, datos autenticados ni evidencias.
+- La cola se vacía al **Restablecer demo** o **Importar respaldo**; si tenías cambios pendientes, sincronízalos o expórtalos antes.
+
+## 9. Modo GitHub heredado (solo lectura)
+
+El portal puede leer un libro publicado con issues verificados de GitHub cuando `demoMode: false`. En v0.3 ese modo es de **solo lectura** para el libro; la gestión de campañas, equipo, WhatsApp y moderación local no se escribe en GitHub y el store local bloquea esas operaciones.
 
 Para el flujo heredado:
 
@@ -138,9 +183,9 @@ Para el flujo heredado:
 4. Si un issue verificado se edita, la acción retira `verificado`.
 5. Los issues son públicos: nunca incluyas datos sensibles. Las etiquetas `registro-valido`, `registro-invalido` y `verificado` deben existir en el repositorio.
 
-No uses este modo como sustituto del backend v0.2 real. La ruta de producción está en la sección 9.
+No uses este modo como sustituto del backend real. La ruta de producción está en la sección 10.
 
-## 9. Producción: qué falta y cómo seguir
+## 10. Producción: qué falta y cómo seguir
 
 Antes de operar con personas y organizaciones reales:
 
@@ -153,7 +198,9 @@ Antes de operar con personas y organizaciones reales:
 7. **Política de privacidad**, retención, responsables y revisión legal (LOPDP).
 8. **Pruebas con una organización real** antes del lanzamiento.
 
-## 10. Diagnóstico rápido
+La **[guía de producción con Cloudflare y Supabase](produccion-cloudflare.md)** convierte esta lista en un plan paso a paso: subdominio `cuentaclara.trazagrowth.com`, Cloudflare Pages, Supabase Auth + Resend, SQL/RLS, RPC idempotentes, Storage privado, Realtime, backups, CSP/Turnstile, LOPDP, usabilidad y go/no-go, con precios de lista consultados el 28 de diciembre de 2026 y costos únicos referenciales. No sustituye la revisión legal ni la revisión de seguridad externa.
+
+## 11. Diagnóstico rápido
 
 | Síntoma | Qué revisar |
 | --- | --- |
@@ -166,12 +213,22 @@ Antes de operar con personas y organizaciones reales:
 | No se puede publicar una campaña | ¿Tu rol tiene ámbito sobre esa organización? ¿El formulario tiene título, provincia, zona, categoría, resumen y meta? |
 | Error de stock o saldo | La entrega supera el inventario verificado o el saldo recaudado. Corrige cantidad/monto o revisa primero los ingresos. |
 | El sitio muestra datos viejos | ¿El workflow de Pages terminó en verde? ¿Ocultas una campaña en borrador? Recarga sin caché. |
+| No aparece el botón de WhatsApp | ¿La campaña está activa? ¿El número tiene 8–15 dígitos con código de país y el contacto al menos 2 caracteres? ¿Quién guardó tiene rol de administración o moderación del ámbito? |
+| Cambié el WhatsApp y no se ve | Comprueba que la campaña siga activa y recarga la página pública; el navegador puede conservar una pestaña anterior. Si es un editor/a, el cambio no se guarda por diseño. |
+| No se descarga el acta | ¿La casilla “Descargar acta PDF al guardar” estaba marcada? ¿Es una donación y no una entrega? Revisa que el navegador no esté bloqueando descargas; puedes reintentar desde **Ver → Descargar acta PDF**. |
+| El acta muestra “Una mano solidaria” | La donación está marcada como anónima; el nombre y el mensaje se omiten por privacidad. |
+| La cola no se vacía | ¿Hay conexión? ¿El adaptador falló? Revisa el mensaje del banner o **Ajustes → Trabajo sin conexión**; pulsa **Sincronizar ahora**. En la demo la cola se confirma localmente. |
+| No aparece el aviso offline o no carga sin red | El service worker requiere `localhost` o HTTPS, y la app debe haberse abierto al menos una vez con conexión. En desarrollo, sube la versión de caché y recarga. |
+| Tras actualizar, sigo viendo la versión anterior | Cierra todas las pestañas del sitio y vuelve a abrirlo, o borra la caché del sitio en las herramientas del navegador. |
 | Quiero empezar de cero | Cierra sesión y vuelve a entrar, o usa **Ajustes → Restablecer demo** como administración. |
 
-## 11. No hacer
+## 12. No hacer
 
 - No uses cuentas, contraseñas ni datos personales reales en esta demo local.
 - No añadas `verificado` a un registro cuya evidencia o consentimiento no hayas revisado.
-- No intentes operar v0.2 con `demoMode: false` como si el backend estuviera conectado.
+- No intentes operar v0.3 con `demoMode: false` como si el backend estuviera conectado.
+- No configures un WhatsApp personal sin consentimiento de la persona; usa una línea institucional y verifica que el número sea correcto antes de publicarlo.
+- No prometas que el acta sirve para deducir impuestos: no es un comprobante tributario.
+- No uses la cola offline ni capturas de evidencias con datos reales en dispositivos compartidos.
 - No presentes las cifras ficticias como datos oficiales de El Niño 2026 ni de una emergencia real.
 - No compartas enlaces de campañas en borrador: no son públicos y devuelven “no encontrada”.

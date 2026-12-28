@@ -1,5 +1,5 @@
 /**
- * Cuenta Clara · autenticación local de demostración (v0.2)
+ * Cuenta Clara · autenticación local de demostración (v0.2, vigente en v0.3)
  *
  * IMPORTANTE: en la demo las cuentas viven en localStorage. El hash PBKDF2 evita
  * guardar contraseñas en claro, pero NO es una frontera de seguridad: cualquiera con
@@ -14,7 +14,7 @@ const ITERATIONS = 120000;
 
 export const ROLE_META = Object.freeze({
   admin: { label: 'Administración', short: 'Admin', description: 'Configura organizaciones, equipo, campañas y puede moderar cualquier organización. No puede verificar registros propios.' },
-  moderator: { label: 'Moderación', short: 'Moderación', description: 'Revisa, verifica, rechaza o retira del libro público los registros de su ámbito. No puede verificar registros propios.' },
+  moderator: { label: 'Moderación', short: 'Moderación', description: 'Revisa, verifica, rechaza o retira registros de su ámbito, edita campañas y configura su contacto por WhatsApp. No puede verificar registros propios.' },
   editor: { label: 'Editor/a', short: 'Editor', description: 'Crea y edita campañas, donaciones y entregas de su organización. Sus registros quedan pendientes hasta que otra persona los verifique.' }
 });
 
@@ -397,6 +397,14 @@ export function canManageOrganizations(user = currentUser) {
 }
 
 export function canEditCampaign(user, campaign) {
+  if (!user || !campaign) return false;
+  if (user.role === 'admin' || isGlobalModerator(user)) return true;
+  if (user.role !== 'editor' && user.role !== 'moderator') return false;
+  return Boolean(user.organizationId) && user.organizationId === campaign.organizacionId;
+}
+
+/** Eliminar una campaña sin movimientos sigue reservado a quien pertenece a la organización. */
+export function canDeleteCampaign(user, campaign) {
   if (!user || !campaign) return false;
   if (user.role === 'admin') return true;
   if (user.role !== 'editor' && user.role !== 'moderator') return false;

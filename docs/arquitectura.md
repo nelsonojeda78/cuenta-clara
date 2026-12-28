@@ -1,15 +1,15 @@
 # Arquitectura de Cuenta Clara
 
-## 1. Resumen ejecutivo · v0.2
+## 1. Resumen ejecutivo · v0.3
 
-Cuenta Clara es una aplicación **estática, sin servidor propio**, publicada en GitHub Pages. La v0.2 añade una capa de **autenticación local, roles, alcance por organización, gestión de campañas y moderación con auditoría**, manteniendo el portal público y el antiguo libro de lectura GitHub.
+Cuenta Clara es una aplicación **estática, sin servidor propio**, publicada en GitHub Pages. La v0.3 parte de la capa de **autenticación local, roles, alcance por organización, gestión de campañas y moderación con auditoría** de la v0.2 y añade **contacto por WhatsApp por campaña, actas PDF con insignias, PWA y una cola offline con sincronización automática**. El antiguo libro de lectura GitHub se mantiene como modo heredado.
 
 | Modo | Fuente de verdad | Escritura | Sincronización | Uso previsto |
 | --- | --- | --- | --- | --- |
-| **Demo local v0.2** (`demoMode: true`) | `localStorage` del navegador: `cuenta-clara:demo:v2` + `cuenta-clara:auth:v1` | Panel autenticado con roles | `BroadcastChannel` + evento `storage` entre pestañas del mismo origen | Evaluación, desarrollo y validación del producto |
-| **GitHub de solo lectura** (`demoMode: false`, legado v0.1) | Issues con etiqueta `verificado` del repositorio | La mayoría de operaciones v0.2 quedan bloqueadas; el portal lee el libro | Sondeo cada 60 s a la API de GitHub + ETag + caché local | Consulta pública de un libro ya verificado |
+| **Demo local v0.3** (`demoMode: true`) | `localStorage` del navegador: `cuenta-clara:demo:v3` + `cuenta-clara:auth:v1` + `cuenta-clara:outbox:v1` | Panel autenticado con roles | `BroadcastChannel` + evento `storage` entre pestañas + cola offline con adaptador local | Evaluación, desarrollo y validación del producto |
+| **GitHub de solo lectura** (`demoMode: false`, legado v0.1) | Issues con etiqueta `verificado` del repositorio | La mayoría de operaciones de gestión quedan bloqueadas; el portal lee el libro | Sondeo cada 60 s a la API de GitHub + ETag + caché local | Consulta pública de un libro ya verificado |
 
-> **Límite de seguridad:** la autenticación v0.2 vive en el navegador. PBKDF2 y la sesión local ordenan el flujo y permiten probar roles, pero una persona con acceso al navegador puede manipular su almacenamiento. Para producción se requiere backend de identidad + base de datos con RLS (sección 11).
+> **Límite de seguridad:** la autenticación v0.3 sigue viviendo en el navegador. PBKDF2 y la sesión local ordenan el flujo y permiten probar roles, pero una persona con acceso al navegador puede manipular su almacenamiento. La cola offline y el service worker son reales, aunque en la demo el adaptador confirma contra el mismo navegador. Para producción se requiere backend de identidad + base de datos con RLS (sección 11).
 
 La decisión central se mantiene: **publicar no es automático**. La evidencia se revisa y solo entonces el registro suma en el libro público.
 
@@ -23,8 +23,9 @@ La decisión central se mantiene: **publicar no es automático**. La evidencia s
 6. **Trazabilidad.** Cada registro guarda autoría, cambios de estado, motivos y fechas en `audit[]`.
 7. **Privacidad por defecto.** Alias y consentimiento explícitos; anonimato real; advertencias sobre datos sensibles.
 8. **Migrar sin reescribir.** Las vistas consumen un modelo normalizado; cambiar a Supabase/Postgres no debería tocar la presentación.
+9. **El campo no siempre tiene red.** La interfaz y los datos esenciales se cachean; las mutaciones se encolan y se reintentan al recuperar la señal. La cola no debe perder datos ni duplicar operaciones en el servidor.
 
-## 3. Vista de componentes v0.2
+## 3. Vista de componentes v0.3
 
 ```mermaid
 flowchart LR
@@ -34,11 +35,20 @@ flowchart LR
   U[Equipo autenticado] --> AUTH
   AUTH --> P[Panel de gestión\npanel.html]
   P --> S[store.js\noperaciones autorizadas]
+  P --> W[whatsapp.js\ncanal y enlace wa.me]
+  P --> A[acta.js\nmodelo + jsPDF UMD]
+  P --> O[offline.js\noutbox y sincronización]
+  O --> SW[sw.js\nprecaché y respaldo offline]
   S --> D[data.js\ncálculos y estados]
   P --> D
   PUB --> D
-  S -->|demoMode true| L[(localStorage v2\ndemo · auth · sesión)]
+  PUB --> W
+  W --> WA[wa.me\nconversación externa]
+  A --> PDF[Acta PDF\nrecepción + reconocimiento]
+  S -->|demoMode true| L[(localStorage v3\ndemo · auth · sesión)]
   L -. BroadcastChannel / storage .-> S
+  O -->|demo| L
+  O -->|producción| RPC[Supabase RPC\nidempotente]
   S -->|demoMode false| G[github.js\nsolo lectura]
   G --> API[GitHub REST API\nissues verificados]
   D --> PAGES[GitHub Pages\nactions/deploy-pages]
@@ -49,19 +59,24 @@ flowchart LR
 
 | Archivo | Responsabilidad |
 | --- | --- |
-| `assets/js/config.js` | Repositorio, modo demo, etiquetas, intervalo y URLs de ayuda. |
-| `assets/js/seed.js` | Organizaciones, campañas y libros de ejemplo. `SEED_VERSION = 2`. |
+| `assets/js/config.js` | Repositorio, modo demo, etiquetas, intervalo, URLs de ayuda y `siteUrl` para actas. |
+| `assets/js/seed.js` | Organizaciones, campañas (con canal de WhatsApp de ejemplo) y libros de ejemplo. `SEED_VERSION = 3`. |
 | `assets/js/auth.js` | Hash PBKDF2, cuentas, sesión de 8 h, roles, permisos y `scopeStateForUser`. |
 | `assets/js/access.js` | Pantalla de login, cuentas demo, validación y redirección segura. |
 | `assets/js/data.js` | Funciones puras: totales, inventario, movimientos, vitrina, estados de revisión y `publicState`. |
-| `assets/js/store.js` | Estado, suscripciones, persistencia, campañas, organizaciones, moderación, auditoría, respaldo y polling live legado. |
+| `assets/js/store.js` | Estado, suscripciones, persistencia, campañas, WhatsApp, organizaciones, moderación, auditoría, respaldo y polling live legado. |
+| `assets/js/whatsapp.js` | Normaliza y valida el canal, genera el mensaje de cortesía y construye la URL `wa.me`. |
+| `assets/js/acta.js` | Modelo puro del acta (folio inmutable, datos, insignias) y render PDF con jsPDF: recepción y reconocimiento, con páginas extra si hay muchos insumos. |
+| `assets/js/offline.js` | Registro del service worker, listeners de red, outbox persistente y adaptador de sincronización. |
+| `sw.js` | Precaché del app shell, navegación network-first y recursos cache-first; limpia versiones anteriores. |
+| `manifest.webmanifest` | Nombres, colores, iconos y atajos de la PWA. |
 | `assets/js/github.js` | Esquema `cuenta-clara/v1`, validador, parser de issues y cliente GitHub con ETag/caché. |
 | `assets/js/panel.js` | Shell autenticado, rutas, vistas, formularios, moderación y gestión. |
 | `assets/js/ui.js` · `layout.js` | Iconos, diálogos, toasts, cabecera, pie y aviso de demo. |
 | `scripts/validar-registro.mjs` | Validación automática de issues (modo GitHub legado). |
-| `scripts/verificar-navegador.mjs` | E2E v0.2 con Playwright + axe-core. |
+| `scripts/verificar-navegador.mjs` | E2E v0.3 con Playwright + axe-core; incluye WhatsApp, acta y offline. |
 
-## 4. Autenticación y autorización v0.2
+## 4. Autenticación y autorización (v0.2, vigente en v0.3)
 
 ### 4.1 Cuentas y sesión
 
@@ -78,7 +93,10 @@ flowchart LR
 | Acción | Administración | Moderación | Editor/a |
 | --- | --- | --- | --- |
 | Ver su ámbito / resumen | Todas las organizaciones | Global o su organización | Su organización |
-| Crear / editar campañas | Cualquiera | Su organización (o cualquiera si es global) | Su organización |
+| Crear campañas | Cualquiera | Solo con organización asignada (moderación global no crea) | Su organización |
+| Editar campañas | Cualquiera | Su organización (moderación global: cualquiera) | Su organización |
+| Eliminar campañas sin movimientos | Cualquiera | Solo con organización propia (moderación global: no) | Su organización |
+| Configurar el contacto por WhatsApp | Cualquiera | Su ámbito (global: cualquiera) | No |
 | Crear donaciones o entregas | Cualquier campaña activa | No | Solo campañas activas de su organización |
 | Editar registro pendiente / rechazado | Sí (no verificado) | No | Sí, de su organización |
 | Verificar / rechazar / retirar verificación | Sí, salvo registro propio | Su ámbito, salvo registro propio | No |
@@ -102,7 +120,7 @@ Estados: `borrador` → `activa` → `pausada` / `finalizada`. Reglas:
 - `pausada` / `finalizada`: visibles e incluidas en totales para rendir cuentas; no admiten movimientos nuevos.
 - No se puede volver a `borrador` una campaña con movimientos.
 - No se puede eliminar una campaña con movimientos.
-- Cada campaña guarda `creadoPor`, `creadoEn`, `actualizadoPor`, `actualizadoEn`, además de prioridades, historia y centros de acopio.
+- Cada campaña guarda `creadoPor`, `creadoEn`, `actualizadoPor`, `actualizadoEn`, además de prioridades, historia, centros de acopio y un objeto `whatsapp` (o `null`). El canal solo se publica cuando la campaña está `activa`.
 
 El portal público usa `publicState(state)`: excluye campañas en borrador y los registros asociados. Los totales generales también ignoran borradores.
 
@@ -134,10 +152,35 @@ Controles de integridad al verificar o crear:
 - La comprobación de saldo se hace al crear/editar y al verificar.
 - Una edición o corrección devuelve el registro a `pendiente`, limpia la verificación y deja rastro.
 
+### 4.5 Contacto por WhatsApp
+
+- Cada campaña puede guardar `whatsapp: { numero, contacto, mensaje }` o `null`. El número se normaliza a 8–15 dígitos con código de país (sin `+` ni ceros iniciales); el contacto admite 2–80 caracteres; el mensaje, hasta 300 y, si queda vacío, se rellena con uno de cortesía que incluye el título de la campaña.
+- **Permiso:** solo `canModerateCampaign(user, campaign)` puede fijar o cambiar el canal. El formulario muestra los campos a administración y moderación del ámbito; a un editor/a le muestra un aviso de solo lectura. En el store, si quien guarda no tiene permiso de moderación, el `whatsapp` existente se conserva y una campaña nueva queda con `null`. Si el número queda vacío, el canal se guarda como `null` aunque el formulario conserve contacto o mensaje.
+- **Publicación:** `buildWhatsappUrl(campaign)` devuelve `null` si la campaña no está `activa`, si no hay canal o si el número no es válido. La página pública usa la URL en el hero, la tarjeta de donación y la sección “Cómo sumarte”, con `target="_blank"` y `rel="noopener noreferrer"`.
+- **Límites:** la conversación ocurre en WhatsApp (Meta), fuera de Cuenta Clara. No hay mensajes automáticos, lectura de chats ni pagos. La demo usa un número y un contacto ficticios y lo advierte en la interfaz.
+
+### 4.6 Acta PDF y reconocimiento
+
+- `acta.js` separa el modelo puro (`buildActaModel`, `getActaFolio`, `getRecognitions`) del render con jsPDF UMD vendorizado. El folio es determinista a partir de `id` y `createdAt` (inmutables); no cambia si se corrige la fecha, se mueve de campaña, se verifica o se rechaza.
+- El acta se genera para donaciones monetarias y en especie, esté el registro `pendiente`, `verificado` o `rechazado`, y lleva el estado visible. Las entregas no generan acta.
+- **Página de recepción:** encabezado, folio y estado, introducción, donante, organización, campaña, fecha, detalle del aporte (monto y método o tabla de insumos), y evidencia con enlace público. **Página de reconocimiento:** tres insignias, sello, agradecimiento y firmas de la organización y de la persona donante. Si hay muchos insumos, la tabla puede ocupar páginas adicionales antes del reconocimiento.
+- **Privacidad:** si el registro es anónimo, el acta usa “Una mano solidaria” y omite el mensaje. El documento aclara en cada página que no es comprobante tributario, factura ni certificado deducible.
+- **Integración:** `openDonationForm` captura el registro guardado, lo encola para sincronización y descarga el PDF si la casilla está marcada; `openRecordDetail` ofrece “Descargar acta PDF”. Un fallo del PDF no revierte el guardado y se informa con un aviso.
+- **Offline:** jsPDF se carga con un `<script>` local bajo demanda; el service worker lo precachea, de modo que el acta puede generarse sin conexión una vez instalada la app.
+
+### 4.7 PWA, service worker y cola offline
+
+- **Registro:** `initOffline()` se llama en el portal, el acceso y el panel. Registra `sw.js` con ámbito relativo a la raíz, escucha `online`/`offline` y se puede invocar de forma idempotente. Requiere `localhost` o HTTPS.
+- **Service worker:** precachea HTML, CSS, JS, iconos, manifiesto y jsPDF bajo `cuenta-clara-v0.3.0` con `cache.addAll` atómico; si falta un recurso, la instalación falla y se conserva la versión anterior. Intercepta solo navegaciones de `APP_PAGES` (network-first con respaldo en caché ignorando query) y assets con extensión permitida (cache-first). Excluye otros orígenes, métodos distintos de GET, cabecera `Authorization`, JSON y rutas `/api/`, `/functions/`, `/auth/`, `/rest/`, `/storage/` y `/realtime/`. Al activarse borra cachés anteriores. En producción **no** debe cachear respuestas de Supabase, sesiones ni evidencias.
+- **Outbox:** `localStorage['cuenta-clara:outbox:v1']` contiene operaciones FIFO con `id`, `type`, `collection`, `recordId`, `actorId`, `payload`, `createdAt`, `attempts` y `status`. Se encola cada alta/edición de donación o entrega; en donaciones anónimas el payload encolado elimina `donor` y `message`. Si hay red, `flushOutbox()` se ejecuta de inmediato; si no, espera al evento `online` o al siguiente arranque. Si una operación falla, se marca `error`, se conserva y se detiene el lote; al reintentar se incrementa `attempts`. Con red y la pestaña abierta, un fallo programa un reintento con espera creciente (5 s, 10 s… hasta 60 s); al volver la señal o recargar se intenta de nuevo.
+- **Adaptador:** en demo, `localDemoAdapter` confirma contra el mismo navegador. `setSyncAdapter(fn)` permite inyectar el envío real a Supabase con el `id` de la operación como clave de idempotencia. `clearOutbox()` se llama al restablecer la demo o importar un respaldo.
+- **Interfaz:** banner del panel (`#sync-banner`) con estados sin conexión, sincronizando, pendiente, error y sincronizado; tarjeta en Ajustes con cola, última sincronización, estado del service worker y botón manual; aviso en el portal público (`#connectivity-root`).
+
 ## 5. Persistencia local y cálculo
 
-- Estado de datos: `cuenta-clara:demo:v2` (`version: 2`). La v1 no se migra: al cargar v0.2 se reinicia con la semilla nueva.
+- Estado de datos: `cuenta-clara:demo:v3` (`version: 3`, `SEED_VERSION = 3`). Las versiones v1/v2 no se migran: al cargar v0.3 se reinicia con la semilla nueva.
 - Usuarios: `cuenta-clara:auth:v1`. Sesión: `cuenta-clara:session:v1`. Caché GitHub: `cuenta-clara:github-cache:v1:...`.
+- Outbox: `cuenta-clara:outbox:v1`. Caché PWA: `cuenta-clara-v0.3.0` (nombre de caché del service worker).
 - `overallStats` excluye campañas en borrador, cuenta `pendingCount` (pendientes) y `rejectedCount` (con observaciones) por separado.
 - `pendingItems` devuelve solo `reviewStatus === 'pendiente'`.
 - Totales públicos = registros `verificado` de campañas no borrador.
@@ -158,7 +201,7 @@ Controles de integridad al verificar o crear:
 - Si falla la red o GitHub limita las solicitudes, se devuelve la última copia con marca `stale`.
 - El cliente revalida el JSON de cada issue y descarta los inválidos.
 - El validador de Actions solo añade `registro-valido` / `registro-invalido`; la etiqueta `verificado` es humana. Al editar un issue verificado, la acción la retira.
-- **v0.2 no escribe campañas, usuarios ni moderación en GitHub.** Las operaciones de gestión local llaman a `assertDemo()` y se bloquean si `demoMode` es falso. La integración con un backend real es trabajo de producción pendiente.
+- **La v0.3 no escribe campañas, usuarios, WhatsApp ni moderación en GitHub.** Las operaciones de gestión local llaman a `assertDemo()` y se bloquean si `demoMode` es falso. La integración con un backend real es trabajo de producción pendiente.
 
 ## 8. Despliegue
 
@@ -166,6 +209,8 @@ Controles de integridad al verificar o crear:
 - No hay build ni secretos añadidos. `GITHUB_TOKEN` solo se usa en la acción de validación de issues.
 - URL: `https://nelsonojeda78.github.io/cuenta-clara/`.
 - El cambio de modelo de datos se refleja en `SEED_VERSION`; al subirla se invalidan almacenamientos anteriores de demo.
+- La PWA se actualiza subiendo a la vez `VERSION` en `sw.js` y `SW_CACHE_VERSION` en `assets/js/offline.js`; la prueba unitaria de PWA comprueba que todos los recursos listados estén precacheados y que la versión coincida.
+- Cada usuario recibe el service worker nuevo en la siguiente carga (`skipWaiting` + `clients.claim`); las pestañas abiertas pueden seguir con la versión anterior hasta recargar. Para producción, Cloudflare Pages puede servir cabeceras de seguridad desde `_headers`.
 
 ## 9. Seguridad: qué cubre y qué no
 
@@ -179,16 +224,21 @@ Controles de integridad al verificar o crear:
 | Fórmulas en CSV | Neutralización de celdas que inician con `=`, `+`, `−`, `@`, tab o CR | No sustituye controles de la hoja de cálculo. |
 | Fuga entre organizaciones | `scopeStateForUser` + verificaciones de store | Frontera local; en producción RLS obligatoria. |
 | Datos sensibles en evidencia | Advertencia visible y guía | No hay carga de archivos; el proceso humano debe redactar. |
+| Fuga de datos en la cola offline | La cola se guarda solo en el dispositivo y se limpia al restablecer/importar | Contiene nombres, montos y mensajes en `localStorage`; en producción limitar el payload, aislar por usuario y no usarla en dispositivos compartidos. |
+| Caché del service worker | Solo recursos estáticos del mismo origen; no intercepta externos ni POST | Debe revisarse al conectar Supabase para no cachear sesiones, respuestas autenticadas ni archivos de evidencia. |
+| Enlaces de WhatsApp | Número normalizado, `encodeURIComponent`, `rel="noopener noreferrer"`, solo campañas activas | El destino es externo (Meta); la organización debe usar una línea institucional y verificar el número. |
+| Datos personales en actas PDF | Anonimato respetado; el PDF se genera en el cliente y no se sube | El archivo descargado queda en el dispositivo; no incluye datos de terceros; no es comprobante fiscal. |
+| Cadena de suministro del PDF | jsPDF 4.2.1 UMD vendorizado con licencia MIT, sin CDN | Revisar actualizaciones y el aviso de seguridad de jsPDF antes de cambiarlo. |
 
 ## 10. Pruebas
 
-- `tests/cuenta-clara.test.mjs`: 17 pruebas unitarias; incluyen auth PBKDF2, login, roles, scoping, store de campañas, auditoría, moderación, stock, saldo y respaldo.
-- `scripts/verificar-navegador.mjs`: E2E en Chromium/Edge con 11 grupos; incluye axe-core en 11 vistas, móvil y ausencia de errores de consola.
-- El flujo E2E crea su propia cuenta editora, una organización y una campaña; no toca datos fuera de su contexto de navegador.
+- `tests/cuenta-clara.test.mjs`: 23 pruebas unitarias; incluyen auth PBKDF2, login, roles, scoping, store de campañas, auditoría, moderación, stock, saldo y respaldo; además, WhatsApp y enlaces `wa.me`, folio/insignias/anónimo del acta, permiso de canal para administración/moderación, cola offline con adaptador exitoso y fallido, y coherencia del manifiesto/iconos/precaché.
+- `scripts/verificar-navegador.mjs`: E2E en Chromium/Edge con 12 grupos; incluye WhatsApp configurado por administración y moderación, solo lectura del editor, descarga de acta al guardar y desde el detalle, offline con recarga y sincronización automática, axe-core en 11 vistas, móvil y ausencia de errores de consola en el flujo principal.
+- El flujo E2E crea su propia cuenta editora, una organización y una campaña; el grupo offline usa un contexto de navegador aparte para no alterar las cifras del respaldo. No toca datos fuera de su contexto de navegador.
 
 ## 11. Evolución a producción
 
-La v0.2 es una base funcional local-first, no un sistema multiusuario listo para operar con datos reales. Los siguientes pasos son obligatorios antes de usar información sensible o varias organizaciones:
+La v0.3 es una base funcional local-first con PWA y cola offline, no un sistema multiusuario listo para operar con datos reales. Los siguientes pasos son obligatorios antes de usar información sensible o varias organizaciones:
 
 1. **Supabase Auth / OIDC** con sesiones verificadas por servidor y recuperación de cuenta.
 2. **PostgreSQL + RLS** por `organization_id`, con member roles (`admin`, `moderator`, `editor`).
@@ -197,4 +247,6 @@ La v0.2 es una base funcional local-first, no un sistema multiusuario listo para
 5. **Realtime** del proveedor (o WebSocket/SSE) y auditoría append-only.
 6. **Gobernanza:** privacidad, retención, canal de solicitudes, revisión legal y roles institucionales.
 
-Ver [modelo-datos.md](modelo-datos.md), [operacion.md](operacion.md), [privacidad.md](privacidad.md), [roadmap.md](roadmap.md) y [decisiones.md](decisiones.md).
+La **[guía de producción con Cloudflare y Supabase](produccion-cloudflare.md)** desarrolla estos pasos en Fases 0–10: subdominio en `trazagrowth.com`, Auth con Resend, SQL/RLS, RPC con idempotencia, Storage privado, Realtime, backups, CSP/Turnstile, LOPDP, usabilidad y go/no-go. La recomendación de alojamiento es Cloudflare Pages para producción y GitHub Pages como demo.
+
+Ver también [modelo-datos.md](modelo-datos.md), [operacion.md](operacion.md), [privacidad.md](privacidad.md), [roadmap.md](roadmap.md) y [decisiones.md](decisiones.md).

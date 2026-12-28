@@ -13,9 +13,12 @@ import {
   reviewStatusOf, rejectedItems, CAMPAIGN_STATE_LABELS
 } from './data.js';
 import { buildIssueDraft } from './github.js';
+import { formatWhatsappNumber } from './whatsapp.js';
+import { downloadDonationActa } from './acta.js';
+import { initOffline, getSyncState, subscribeSync, flushOutbox, clearOutbox, enqueueMutation, sanitizeOfflineDonationPayload } from './offline.js';
 import {
   initAuth, getCurrentUser, subscribeAuth, logout, ROLE_META, listUsers, getUserById, getActorLabel,
-  createUser, updateUser, resetAuthDemo, canCreateCampaign, canEditCampaign, canModerateCampaign,
+  createUser, updateUser, resetAuthDemo, canCreateCampaign, canEditCampaign, canDeleteCampaign, canModerateCampaign,
   canModerateRecord, canVerifyRecord, canEditRecord, canCreateRecord, canManageTeam,
   canManageOrganizations, isAdmin, isGlobalModerator, scopeStateForUser
 } from './auth.js';
@@ -51,10 +54,10 @@ function esc(value) { return escapeHtml(value); }
 function initShell() {
   if (!document.querySelector('.icon-sprite')) document.body.insertAdjacentHTML('afterbegin', iconSprite());
   if (!currentUser) return;
-  const modePill = CONFIG.demoMode ? 'v0.2 · autenticación local' : 'Lectura desde GitHub';
+  const modePill = CONFIG.demoMode ? 'v0.3 · autenticación local' : 'Lectura desde GitHub';
   const modeTitle = CONFIG.demoMode ? 'Datos y sesión locales' : 'Libro conectado';
   const modeText = CONFIG.demoMode
-    ? 'Cuentas, contraseñas y cambios viven solo en este navegador. No se envían a servidores.'
+    ? 'Cuentas, contraseñas y cambios viven solo en este navegador. La cola offline se sincroniza localmente; en producción se conecta al backend.'
     : 'Los registros verificados se leen del repositorio público de GitHub.';
   appRoot.innerHTML = [
     '<div class="admin-shell">',
@@ -82,8 +85,9 @@ function initShell() {
     '    <header class="admin-topbar">',
     '      <button type="button" class="admin-menu-btn" data-action="toggle-menu" aria-controls="admin-sidebar" aria-expanded="false" aria-label="Abrir menú de navegación">' + icon('menu') + '</button>',
     '      <div class="admin-topbar-copy"><span class="admin-top-kicker" id="admin-top-kicker">Vista general</span><h1 id="admin-top-title">Resumen</h1></div>',
-    '      <div class="admin-topbar-right"><span class="admin-source-pill" id="admin-source-pill"><span class="live-dot" aria-hidden="true"></span>' + (CONFIG.demoMode ? 'v0.2 · sesión local' : 'GitHub · verificado') + '</span><a class="admin-topbar-link" href="transparencia.html" target="_blank" rel="noopener"><span>Ver libro público</span>' + icon('arrow-up-right') + '</a></div>',
+    '      <div class="admin-topbar-right"><span class="admin-source-pill" id="admin-source-pill"><span class="live-dot" aria-hidden="true"></span>' + (CONFIG.demoMode ? 'v0.3 · sesión local' : 'GitHub · verificado') + '</span><a class="admin-topbar-link" href="transparencia.html" target="_blank" rel="noopener"><span>Ver libro público</span>' + icon('arrow-up-right') + '</a></div>',
     '    </header>',
+    '    <div class="sync-banner" id="sync-banner" role="status" aria-live="polite" hidden></div>',
     '    <main class="admin-content" id="admin-view" tabindex="-1"></main>',
     '  </div>',
     '</div>',
@@ -627,7 +631,7 @@ function renderCampaignsView(currentState) {
       '    <div class="admin-campaign-org"><span class="campaign-org-dot">' + esc(org?.initials || '') + '</span>' + esc(org?.nombre || 'Organización aliada') + '</div>',
       '    <h3>' + esc(campaign.titulo) + '</h3>',
       '    <p class="admin-campaign-summary">' + esc(campaign.resumen) + '</p>',
-      '    <div class="admin-campaign-state-row">' + campaignStateBadge(campaign.estado) + '<span class="admin-campaign-id">/' + esc(campaign.id) + '</span>' + (isDraft ? '<span class="admin-campaign-draft-note">No visible en el portal</span>' : '') + '</div>',
+      '    <div class="admin-campaign-state-row">' + campaignStateBadge(campaign.estado) + '<span class="admin-campaign-id">/' + esc(campaign.id) + '</span>' + (isDraft ? '<span class="admin-campaign-draft-note">No visible en el portal</span>' : '') + (campaign.whatsapp ? '<span class="admin-channel-chip is-on" title="' + esc(campaign.whatsapp.contacto) + '">' + icon('whatsapp') + 'WhatsApp</span>' : '<span class="admin-channel-chip">' + icon('whatsapp') + 'Sin WhatsApp</span>') + '</div>',
       '    <div class="admin-campaign-progress-head"><span><b class="num">' + formatUSD(stats.raised) + '</b> de ' + formatUSD(stats.metaUsd) + '</span><span>' + Math.round(pct) + '% de la meta</span></div>',
       '    <div class="admin-progress" role="progressbar" aria-label="Avance de ' + esc(campaign.titulo) + '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(pct) + '"><span style="width:' + pct.toFixed(1) + '%"></span></div>',
       '    <div class="admin-campaign-stats"><div><small>Entregado</small><strong class="num">' + formatUSD(stats.delivered) + '</strong></div><div><small>Aportes</small><strong class="num">' + formatNumber(stats.contributions) + '</strong></div><div><small>Saldo</small><strong class="num">' + formatUSD(stats.balance) + '</strong></div></div>',
@@ -663,6 +667,59 @@ function formatMoment(iso) {
   return date.toLocaleString('es-EC', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 }
 
+function syncServiceWorkerLabel(value) {
+  return ({ ready: 'Activa', installing: 'Instalando…', updating: 'Actualizando…', unsupported: 'No disponible', insecure: 'Requiere HTTPS', error: 'No se pudo registrar', inactive: 'Inactiva' })[value] || 'Inactiva';
+}
+
+function updateSyncUI() {
+  const sync = getSyncState();
+  const banner = document.getElementById('sync-banner');
+  if (banner) {
+    let tone = '';
+    let content = '';
+    if (!sync.online) {
+      tone = 'offline';
+      content = icon('wifi-off') + '<span><strong>Sin conexión.</strong> ' + (sync.pending ? sync.pending + ' cambio' + (sync.pending === 1 ? '' : 's') + ' en cola; se sincronizar' + (sync.pending === 1 ? 'á' : 'án') + ' automáticamente al volver la señal.' : 'Puedes seguir registrando donaciones y entregas; se guardarán en este dispositivo.') + '</span>';
+    } else if (sync.syncing) {
+      tone = 'syncing';
+      content = icon('cloud') + '<span><strong>Sincronizando…</strong> ' + sync.pending + ' cambio' + (sync.pending === 1 ? '' : 's') + ' en cola.</span>';
+    } else if (sync.pending > 0) {
+      tone = 'pending';
+      content = icon('cloud-off') + '<span><strong>' + sync.pending + ' cambio' + (sync.pending === 1 ? '' : 's') + ' pendiente' + (sync.pending === 1 ? '' : 's') + '.</strong> ' + (sync.lastError ? 'No se pudo sincronizar: ' + esc(sync.lastError) + ' Se reintentará automáticamente.' : 'Se reintentará automáticamente al recuperar la conexión.') + '</span>';
+    } else if (sync.lastError) {
+      tone = 'error';
+      content = icon('alert') + '<span><strong>No se pudo completar la sincronización.</strong> ' + esc(sync.lastError) + '</span>';
+    } else if (sync.flash === 'synced') {
+      tone = 'synced';
+      content = icon('check-circle') + '<span><strong>Cambios sincronizados.</strong> ' + (CONFIG.demoMode ? 'La cola local quedó vacía.' : 'El libro ya está actualizado.') + '</span>';
+    }
+    banner.hidden = !content;
+    banner.dataset.state = tone;
+    banner.innerHTML = content;
+  }
+  const card = document.getElementById('settings-sync-card');
+  if (card) card.innerHTML = settingsSyncCardMarkup();
+}
+
+function settingsSyncCardMarkup() {
+  const sync = getSyncState();
+  const lastSync = sync.lastSyncAt ? formatMoment(sync.lastSyncAt) : 'Aún no hay envíos en esta sesión';
+  return [
+    '<div class="admin-card-head"><div><span class="admin-kicker">Continuidad</span><h3>Trabajo sin conexión</h3><p>Registra en campo y sincroniza al recuperar la señal.</p></div><span class="status-badge ' + (sync.online ? 'status-verified' : 'status-pending') + '">' + icon(sync.online ? 'wifi' : 'wifi-off') + (sync.online ? 'En línea' : 'Sin conexión') + '</span></div>',
+    '<div class="admin-health-grid">',
+    '  <div><span>Cola de salida</span><strong class="num">' + formatNumber(sync.pending) + '</strong><small>' + (sync.pending ? 'Operaciones esperando envío' : 'Sin cambios pendientes') + '</small></div>',
+    '  <div><span>Última sincronización</span><strong class="admin-health-date">' + esc(lastSync) + '</strong><small>' + (CONFIG.demoMode ? 'Confirmada por el adaptador local' : 'Confirmada por el servidor') + '</small></div>',
+    '  <div><span>Aplicación offline</span><strong class="admin-health-date">' + esc(syncServiceWorkerLabel(sync.serviceWorker)) + '</strong><small>Service Worker y caché del app shell</small></div>',
+    '  <div><span>Destino de la cola</span><strong class="admin-health-date">' + esc(sync.demoAdapter ? 'Almacenamiento local' : 'Backend conectado') + '</strong><small>' + (sync.pending ? 'Los cambios ya están guardados en este dispositivo' : 'Todo al día') + '</small></div>',
+    '</div>',
+    (CONFIG.demoMode
+      ? '<div class="admin-info-box">' + icon('info') + '<p><strong>En esta demo la sincronización es local.</strong> La cola se vacía contra el mismo almacenamiento del navegador: no viaja a otros dispositivos. En producción, el adaptador de <code>assets/js/offline.js</code> debe enviar cada operación a Supabase usando su <code>id</code> como clave de idempotencia.</p></div>'
+      : '<div class="admin-info-box">' + icon('shield-check') + '<p><strong>Cola conectada al backend.</strong> Cada operación se envía con su identificador para que el servidor pueda aplicar una sola vez los cambios repetidos.</p></div>'),
+    '<ul class="admin-check-list"><li>' + icon('check') + 'Si se cae la señal, puedes registrar donaciones y entregas; quedan guardadas en este dispositivo y en la cola.</li><li>' + icon('check') + 'Al volver la conexión, la cola se envía automáticamente en orden; si una operación falla, se reintenta con espera creciente mientras haya red.</li><li>' + icon('check') + 'El acta PDF se genera en el dispositivo, sin depender de la red.</li></ul>',
+    '<div class="admin-settings-actions"><button type="button" class="btn btn-primary" data-action="sync-now">' + icon('refresh') + 'Sincronizar ahora</button><span class="admin-small-link">' + (sync.pending ? 'Quedan ' + sync.pending + ' cambio' + (sync.pending === 1 ? '' : 's') + ' en la cola.' : 'No hay cambios pendientes.') + '</span></div>'
+  ].join('\n');
+}
+
 function renderSettingsView(currentState) {
   const stats = overallStats(currentState);
   const verifiedMovements = movements(currentState, { verifiedOnly: true }).length;
@@ -670,7 +727,7 @@ function renderSettingsView(currentState) {
   let sourceContent;
   if (CONFIG.demoMode) {
     sourceContent = [
-      '<div class="admin-info-box">' + icon('info') + '<p><strong>Estás en una demostración.</strong> Los datos base son ficticios. Cada donación o entrega que registres queda guardada en el almacenamiento local de este navegador y se sincroniza con las pestañas abiertas del portal público. No se envía nada a un servidor.</p></div>',
+      '<div class="admin-info-box">' + icon('info') + '<p><strong>Estás en una demostración.</strong> Los datos base son ficticios. Cada donación o entrega que registres queda guardada en el almacenamiento local de este navegador y se sincroniza con las pestañas abiertas del portal público. La cola offline se confirma localmente; no se envía nada a un servidor.</p></div>',
       '<ul class="admin-check-list"><li>' + icon('check') + 'Los cambios no se comparten entre dispositivos.</li><li>' + icon('check') + 'Un registro nuevo nace pendiente y solo suma al público tras verificarlo.</li><li>' + icon('check') + 'Puedes exportar o importar un respaldo JSON en cualquier momento.</li></ul>',
       admin ? ('<div class="admin-settings-actions"><button type="button" class="btn btn-primary" data-action="export-backup">' + icon('download') + 'Exportar respaldo JSON</button><button type="button" class="btn btn-secondary" data-action="import-backup">' + icon('upload') + 'Importar respaldo</button><button type="button" class="btn btn-quiet admin-danger-link" data-action="reset-demo">' + icon('trash') + 'Restablecer demo</button></div>') : '<p class="admin-small-link">El respaldo y el restablecimiento están reservados a la administración.</p>',
     ].join('\n');
@@ -688,7 +745,7 @@ function renderSettingsView(currentState) {
     pageIntro(
       'Configuración',
       'Los datos también <em>se cuidan.</em>',
-      'Respalda, revisa y entiende cómo se conecta este panel con el libro público. La transparencia empieza por saber dónde vive la información.',
+      'Respalda, revisa y entiende cómo se conecta este panel con el libro público, cómo trabaja sin conexión y dónde vive la información.',
       ''
     ),
     '<div class="admin-settings-grid">',
@@ -715,12 +772,14 @@ function renderSettingsView(currentState) {
     '    <div><span>' + (CONFIG.demoMode ? 'Último cambio local' : 'Última sincronización') + '</span><strong class="admin-health-date">' + esc(CONFIG.demoMode ? formatMoment(status.lastLocalChange) : formatMoment(status.lastSync)) + '</strong><small>' + (CONFIG.demoMode ? 'Guardado en este navegador' : 'Zona horaria local') + '</small></div>',
     '  </div>',
     '</section>',
+    '<section class="admin-card" id="settings-sync-card">' + settingsSyncCardMarkup() + '</section>',
     '<section class="admin-card admin-resources-card">',
     '  <div class="admin-card-head"><div><span class="admin-kicker">Para seguir construyendo</span><h3>Documentación y código</h3></div></div>',
     '  <div class="admin-resource-links">',
     '    <a href="' + docsUrl('docs/arquitectura.md') + '" target="_blank" rel="noopener">' + icon('file-text') + '<span><strong>Arquitectura</strong><small>Cómo se conectan portal, panel, GitHub y Pages.</small></span>' + icon('arrow-up-right') + '</a>',
     '    <a href="' + docsUrl('docs/modelo-datos.md') + '" target="_blank" rel="noopener">' + icon('file-text') + '<span><strong>Modelo de datos</strong><small>Entidades, campos y reglas de cálculo.</small></span>' + icon('arrow-up-right') + '</a>',
     '    <a href="' + docsUrl('docs/privacidad.md') + '" target="_blank" rel="noopener">' + icon('shield-check') + '<span><strong>Privacidad</strong><small>Consentimiento, anonimato y datos sensibles.</small></span>' + icon('arrow-up-right') + '</a>',
+    '    <a href="' + docsUrl('docs/produccion-cloudflare.md') + '" target="_blank" rel="noopener">' + icon('shield-check') + '<span><strong>Producción y costos</strong><small>Guía para Cloudflare, Supabase y LOPDP.</small></span>' + icon('arrow-up-right') + '</a>',
     '    <a href="' + REPO_URL + '" target="_blank" rel="noopener">' + icon('arrow-up-right') + '<span><strong>Repositorio en GitHub</strong><small>Código abierto, issues y hoja de ruta.</small></span>' + icon('arrow-up-right') + '</a>',
     '  </div>',
     '</section>'
@@ -762,6 +821,7 @@ function openRecordDetail(collection, id) {
   const verified = reviewStatus === 'verificado';
   const rejected = reviewStatus === 'rechazado';
   const campaign = getCampaign(state.campaigns, record.campaignId);
+  const organization = campaign ? organizationForCampaign(state, campaign) : null;
   const title = collection === 'moneyDonations' ? 'Donación monetaria' : collection === 'inKindDonations' ? 'Donación en especie' : record.title;
   const evidence = record.evidence || {
     ref: record.reference || 'Registro de demostración',
@@ -817,6 +877,7 @@ function openRecordDetail(collection, id) {
 
   const footer = [];
   if (canEdit) footer.push('<button type="button" class="btn btn-secondary" data-edit-record>' + icon('pencil') + (rejected ? 'Corregir y reenviar' : 'Editar registro') + '</button>');
+  if (donation) footer.push('<button type="button" class="btn btn-secondary" data-download-acta>' + icon('receipt') + 'Descargar acta PDF</button>');
   if (canRejectNow) footer.push('<button type="button" class="btn btn-quiet admin-danger-link" data-moderate-reject>' + icon('alert') + 'Devolver con observaciones</button>');
   if (canWithdraw) footer.push('<button type="button" class="btn btn-quiet admin-danger-link" data-moderate-withdraw>' + icon('alert') + 'Retirar del libro público</button>');
   footer.push('<button type="button" class="btn ' + (canVerifyNow ? 'btn-quiet' : 'btn-primary') + '" data-dialog-close>' + (canVerifyNow ? 'Ahora no' : 'Cerrar') + '</button>');
@@ -849,6 +910,18 @@ function openRecordDetail(collection, id) {
       dialogEl.querySelector('[data-edit-record]')?.addEventListener('click', () => {
         dialogEl.close();
         openRecordEdit(collection, id);
+      });
+      dialogEl.querySelector('[data-download-acta]')?.addEventListener('click', async (event) => {
+        const button = event.currentTarget;
+        button.disabled = true;
+        try {
+          const { folio } = await downloadDonationActa({ record, collection, campaign, organization });
+          toast('Acta PDF descargada · ' + folio, 'success');
+        } catch (error) {
+          toast(error.message || 'No se pudo generar el acta PDF.', 'error');
+        } finally {
+          button.disabled = false;
+        }
       });
     }
   });
@@ -1019,6 +1092,35 @@ function recordCampaignOptions(selectedId = '', includeId = null) {
   }).join('');
 }
 
+function queueRecordSync(type, collection, recordId, payload) {
+  try {
+    enqueueMutation({ type, collection, recordId, payload, actorId: currentUser?.id || null });
+    return true;
+  } catch (error) {
+    console.error('No se pudo añadir el cambio a la cola de sincronización.', error);
+    toast('El registro se guardó, pero no se pudo añadir a la cola de sincronización: ' + (error.message || 'error de almacenamiento') + '. Exporta un respaldo antes de cerrar sesión.', 'error');
+    return false;
+  }
+}
+
+async function finishDonationSave({ saved, collection, wasEditing, payload, campaignId, shouldDownloadActa, message }) {
+  // En la cola nunca se guarda el nombre ni el mensaje real de una donación anónima.
+  queueRecordSync(wasEditing ? 'donation.update' : 'donation.create', collection, saved.id, sanitizeOfflineDonationPayload(payload));
+  if (!shouldDownloadActa) {
+    toast(message, 'success');
+    return;
+  }
+  const campaign = getCampaign(state.campaigns, campaignId);
+  const organization = campaign ? organizationForCampaign(state, campaign) : null;
+  try {
+    const { folio } = await downloadDonationActa({ record: saved, collection, campaign, organization });
+    toast(message + ' Acta ' + folio + ' descargada.', 'success');
+  } catch (error) {
+    console.error('No se pudo generar el acta PDF.', error);
+    toast(message + ' El acta no se pudo generar: ' + (error.message || 'error inesperado') + '. Puedes descargarla desde el detalle del registro.', 'error');
+  }
+}
+
 function openDonationForm(preferredType = 'money', editing = null) {
   if (!state || !currentUser) return;
   const existing = editing ? findRecord(editing.collection, editing.id) : null;
@@ -1069,6 +1171,7 @@ function openDonationForm(preferredType = 'money', editing = null) {
     '<label class="form-field" data-form-group="kind"><span class="form-label">Procedencia <em>Opcional</em></span><input class="control" name="origin" maxlength="80" placeholder="Ciudad o sector de origen" value="' + esc(originValue) + '"><small class="form-hint">Aparecerá como contexto de la donación en especie.</small></label>',
     '<div data-form-group="kind" class="form-items-group">' + itemsBuilderMarkup('Insumos recibidos', 'Indica el nombre, la cantidad y la unidad de cada insumo. Ejemplo: Agua (1 L), 120, botellas.', existing?.items || null) + '</div>',
     '<label class="form-field"><span class="form-label">Mensaje público <em>Opcional</em></span><textarea class="control" name="message" maxlength="240" rows="2" placeholder="Una frase breve que acompañe tu aporte (máx. 240 caracteres).">' + esc(messageValue) + '</textarea><small class="form-hint">Solo se publica si no marcas la donación como anónima.</small></label>',
+    (CONFIG.demoMode ? '<label class="form-check form-check-acta"><input type="checkbox" name="downloadActa" checked><span><strong>Descargar acta PDF al guardar</strong><small>Se genera en este dispositivo con folio, detalle del aporte e insignias de reconocimiento. También puedes descargarla después desde el detalle del registro.</small></span></label>' : ''),
     '<div class="form-error" role="alert" hidden></div>',
     '<p class="form-note">' + icon('shield-check') + '<span>' + (existing ? 'Al guardar, la corrección vuelve a la bandeja de moderación y reemplaza los datos anteriores.' : 'Se guarda como pendiente de verificación. Otra persona del equipo deberá revisarla antes de publicarla.') + '</span></p>',
     '</form>'
@@ -1099,7 +1202,7 @@ function openDonationForm(preferredType = 'money', editing = null) {
       syncAnonymous();
       wireItemRows(dialogEl);
 
-      form.addEventListener('submit', (event) => {
+      form.addEventListener('submit', async (event) => {
         event.preventDefault();
         setFormError(form, '');
         if (!form.checkValidity()) { form.reportValidity(); return; }
@@ -1109,6 +1212,7 @@ function openDonationForm(preferredType = 'money', editing = null) {
         const isAnonymous = anonymous.checked;
         const donor = donorInput.value.trim();
         const message = form.querySelector('[name="message"]').value.trim();
+        const shouldDownloadActa = Boolean(form.querySelector('[name="downloadActa"]')?.checked);
         try {
           if (type === 'money') {
             const amount = Number(form.querySelector('[name="amount"]').value);
@@ -1117,15 +1221,12 @@ function openDonationForm(preferredType = 'money', editing = null) {
               const payload = { campaignId, date, anonymous: isAnonymous, donor, amount, method, message };
               donationTab = 'money';
               donationLimit = 10;
-              if (existing) {
-                updateRecord(editing.collection, editing.id, payload);
-                dialogEl.close();
-                toast('Donación actualizada y reenviada a moderación.', 'success');
-              } else {
-                addMoneyDonation(payload);
-                dialogEl.close();
-                toast('Donación registrada como pendiente de verificación.', 'success');
-              }
+              const saved = existing ? updateRecord(editing.collection, editing.id, payload) : addMoneyDonation(payload);
+              dialogEl.close();
+              await finishDonationSave({
+                saved, collection: existing ? editing.collection : 'moneyDonations', wasEditing: Boolean(existing), payload, campaignId, shouldDownloadActa,
+                message: existing ? 'Donación actualizada y reenviada a moderación.' : 'Donación registrada como pendiente de verificación.'
+              });
             } else {
               const record = { esquema: 'cuenta-clara/v1', tipo: 'donacion_monetaria', campana: campaignId, fecha: date, anonimo: isAnonymous, monto: amount, metodo: method.toLowerCase(), mensaje: message, evidencia: 'Aporte declarado por la organización y conciliado con su comprobante.' };
               if (!isAnonymous) record.donante = donor;
@@ -1142,15 +1243,12 @@ function openDonationForm(preferredType = 'money', editing = null) {
               const payload = { campaignId, date, anonymous: isAnonymous, donor, origin, message, items };
               donationTab = 'kind';
               donationLimit = 10;
-              if (existing) {
-                updateRecord(editing.collection, editing.id, payload);
-                dialogEl.close();
-                toast('Donación actualizada y reenviada a moderación.', 'success');
-              } else {
-                addInKindDonation(payload);
-                dialogEl.close();
-                toast('Donación en especie registrada como pendiente de verificación.', 'success');
-              }
+              const saved = existing ? updateRecord(editing.collection, editing.id, payload) : addInKindDonation(payload);
+              dialogEl.close();
+              await finishDonationSave({
+                saved, collection: existing ? editing.collection : 'inKindDonations', wasEditing: Boolean(existing), payload, campaignId, shouldDownloadActa,
+                message: existing ? 'Donación actualizada y reenviada a moderación.' : 'Donación en especie registrada como pendiente de verificación.'
+              });
             } else {
               const record = { esquema: 'cuenta-clara/v1', tipo: 'donacion_especie', campana: campaignId, fecha: date, anonimo: isAnonymous, origen: origin, mensaje: message, items: items.map((item) => ({ nombre: item.name, cantidad: item.qty, unidad: item.unit })) };
               if (!isAnonymous) record.donante = donor;
@@ -1258,15 +1356,10 @@ function openDeliveryForm(preferredType = 'money', editing = null) {
               const payload = { campaignId, date, title, destination, description, amount, evidenceText, reference };
               deliveryTab = 'all';
               deliveryLimit = 10;
-              if (existing) {
-                updateRecord(editing.collection, editing.id, payload);
-                dialogEl.close();
-                toast('Entrega actualizada y reenviada a moderación.', 'success');
-              } else {
-                addMoneyDelivery(payload);
-                dialogEl.close();
-                toast('Entrega registrada como pendiente de verificación.', 'success');
-              }
+              const saved = existing ? updateRecord(editing.collection, editing.id, payload) : addMoneyDelivery(payload);
+              queueRecordSync(existing ? 'delivery.update' : 'delivery.create', existing ? editing.collection : 'moneyDeliveries', saved.id, payload);
+              dialogEl.close();
+              toast(existing ? 'Entrega actualizada y reenviada a moderación.' : 'Entrega registrada como pendiente de verificación.', 'success');
             } else {
               const record = { esquema: 'cuenta-clara/v1', tipo: 'entrega_dinero', campana: campaignId, fecha: date, titulo: title, descripcion: description, monto: amount, destino: destination, evidencia: evidenceText };
               if (reference) record.referencia = reference;
@@ -1282,15 +1375,10 @@ function openDeliveryForm(preferredType = 'money', editing = null) {
               const payload = { campaignId, date, title, destination, evidenceText, reference, items };
               deliveryTab = 'all';
               deliveryLimit = 10;
-              if (existing) {
-                updateRecord(editing.collection, editing.id, payload);
-                dialogEl.close();
-                toast('Entrega actualizada y reenviada a moderación.', 'success');
-              } else {
-                addInKindDelivery(payload);
-                dialogEl.close();
-                toast('Entrega en especie registrada como pendiente de verificación.', 'success');
-              }
+              const saved = existing ? updateRecord(editing.collection, editing.id, payload) : addInKindDelivery(payload);
+              queueRecordSync(existing ? 'delivery.update' : 'delivery.create', existing ? editing.collection : 'inKindDeliveries', saved.id, payload);
+              dialogEl.close();
+              toast(existing ? 'Entrega actualizada y reenviada a moderación.' : 'Entrega en especie registrada como pendiente de verificación.', 'success');
             } else {
               const record = { esquema: 'cuenta-clara/v1', tipo: 'entrega_especie', campana: campaignId, fecha: date, titulo: title, destino: destination, evidencia: evidenceText, items: items.map((item) => ({ nombre: item.name, cantidad: item.qty, unidad: item.unit })) };
               if (reference) record.referencia = reference;
@@ -1506,7 +1594,9 @@ function openCampaignForm(campaignId = null) {
   if (campaignId && !existing) { toast('No se encontró la campaña.', 'error'); return; }
   if (existing && !canEditCampaign(currentUser, existing)) { toast('No tienes permiso para editar esta campaña.', 'error'); return; }
   if (!existing && !canCreateCampaign(currentUser)) { toast('Tu rol no permite crear campañas.', 'error'); return; }
-  const organizations = isAdmin(currentUser) ? state.organizations : state.organizations.filter((org) => org.id === currentUser.organizationId);
+  const organizations = isAdmin(currentUser)
+    ? state.organizations
+    : (isGlobalModerator(currentUser) ? state.organizations.filter((org) => !existing || org.id === existing.organizacionId) : state.organizations.filter((org) => org.id === currentUser.organizationId));
   if (!organizations.length) { toast('Primero crea una organización para poder crear campañas.', 'error'); return; }
   const today = todayISO();
   const value = {
@@ -1516,8 +1606,10 @@ function openCampaignForm(campaignId = null) {
     resumen: existing?.resumen || '', historia: Array.isArray(existing?.historia) ? existing.historia.join(String.fromCharCode(10) + String.fromCharCode(10)) : '',
     metaUsd: existing?.metaUsd !== undefined ? String(existing.metaUsd) : '', inicio: existing?.inicio || today,
     estado: existing?.estado || 'borrador', prioridades: Array.isArray(existing?.prioridades) ? existing.prioridades.join(', ') : '',
-    centros: Array.isArray(existing?.centros) ? existing.centros.map((centro) => [centro.nombre, centro.horario || '', centro.recibe || ''].join(' | ')).join(String.fromCharCode(10)) : ''
+    centros: Array.isArray(existing?.centros) ? existing.centros.map((centro) => [centro.nombre, centro.horario || '', centro.recibe || ''].join(' | ')).join(String.fromCharCode(10)) : '',
+    whatsappNumero: existing?.whatsapp?.numero || '', whatsappContacto: existing?.whatsapp?.contacto || '', whatsappMensaje: existing?.whatsapp?.mensaje || ''
   };
+  const canConfigureWhatsapp = canModerateCampaign(currentUser, existing || { organizacionId: value.organizacionId });
   const orgOptions = organizations.map((org) => '<option value="' + esc(org.id) + '"' + (value.organizacionId === org.id ? ' selected' : '') + '>' + esc(org.nombre) + '</option>').join('');
   const themeOptions = [['agua', 'Agua · celeste'], ['hoja', 'Hoja · verde'], ['hogar', 'Hogar · coral'], ['salud', 'Salud · lavanda']].map(([key, label]) => '<option value="' + key + '"' + (value.tema === key ? ' selected' : '') + '>' + label + '</option>').join('');
   const stateOptions = [['borrador', 'Borrador — privado, no visible en el portal'], ['activa', 'Activa — visible y permite nuevos registros'], ['pausada', 'Pausada — visible, sin registros nuevos'], ['finalizada', 'Finalizada — visible como histórica']].map(([key, label]) => '<option value="' + key + '"' + (value.estado === key ? ' selected' : '') + '>' + label + '</option>').join('');
@@ -1546,11 +1638,23 @@ function openCampaignForm(campaignId = null) {
     fieldMarkup('Prioridades', '<input class="control" name="prioridades" maxlength="500" value="' + esc(value.prioridades) + '" placeholder="Ej. Agua segura, Kits de higiene, Abrigo"><small class="form-hint">Sepáralas con comas. Se mostrarán como etiquetas en la campaña.</small>'),
     fieldMarkup('Contexto (etiqueta superior)', '<input class="control" name="contexto" maxlength="140" value="' + esc(value.contexto) + '">'),
     fieldMarkup('Centros de acopio', '<textarea class="control" name="centros" maxlength="2500" rows="3" placeholder="Nombre | Horario | Qué recibe&#10;Ej. Centro de acopio · Portoviejo | Lun a sáb · 09:00–17:00 | Agua, alimentos no perecibles">' + esc(value.centros) + '</textarea><small class="form-hint">Un centro por línea. Separa nombre, horario y lo que recibe con |. Déjalo vacío si aún no hay un centro confirmado.</small>'),
+    (canConfigureWhatsapp ? [
+      '<fieldset class="admin-whatsapp-fieldset">',
+      '  <legend>' + icon('whatsapp') + ' Contacto por WhatsApp <span class="admin-channel-flag">Moderación</span></legend>',
+      '  <p class="admin-whatsapp-intro">El botón <strong>Contáctanos por WhatsApp</strong> aparece en la página pública solo cuando la campaña está <strong>activa</strong>. Se abre WhatsApp con un mensaje listo para enviar; Cuenta Clara no envía mensajes ni procesa pagos.</p>',
+      '  <div class="form-grid two">',
+      fieldMarkup('Número de WhatsApp (código de país, sin +)', '<input class="control" name="whatsappNumero" type="tel" inputmode="tel" autocomplete="off" maxlength="20" value="' + esc(value.whatsappNumero) + '" placeholder="Ej. 593 99 123 4567"><small class="form-hint">Entre 8 y 15 dígitos. Déjalo vacío para ocultar el botón.</small>'),
+      fieldMarkup('Persona, equipo u organización que atiende', '<input class="control" name="whatsappContacto" maxlength="80" autocomplete="off" value="' + esc(value.whatsappContacto) + '" placeholder="Ej. Equipo de campaña · Manabí"><small class="form-hint">Se muestra junto al botón de contacto.</small>'),
+      '  </div>',
+      fieldMarkup('Mensaje prellenado <em>Opcional</em>', '<textarea class="control" name="whatsappMensaje" maxlength="300" rows="2" placeholder="Si lo dejas vacío, se usará un mensaje de cortesía con el nombre de la campaña.">' + esc(value.whatsappMensaje) + '</textarea><small class="form-hint">Máximo 300 caracteres. La persona podrá editarlo antes de enviarlo.</small>'),
+      '  <p class="form-hint admin-whatsapp-warning">' + icon('shield-check') + 'Verifica que el número sea institucional y que la persona u organización haya aceptado atender por este canal. No publiques números personales sin consentimiento.</p>',
+      '</fieldset>'
+    ].join('\n') : '<div class="admin-info-box admin-whatsapp-readonly">' + icon('lock') + '<p><strong>Contacto por WhatsApp.</strong> Solo administración o moderación pueden configurar este canal. ' + (existing?.whatsapp ? 'Canal actual: ' + esc(existing.whatsapp.contacto) + ' · ' + esc(formatWhatsappNumber(existing.whatsapp.numero)) + '.' : 'Esta campaña aún no tiene un canal de contacto configurado.') + '</p></div>'),
     '<div class="form-error" role="alert" hidden></div>',
     '<p class="form-note">' + icon('info') + '<span>Los borradores no son visibles en el portal ni admiten movimientos. Para que el público la vea, cambia el estado a <strong>Activa</strong>.</span></p>',
     '</form>'
   ].join('\n');
-  const deleteBtn = existing && recordCount === 0 && canEditCampaign(currentUser, existing)
+  const deleteBtn = existing && recordCount === 0 && canDeleteCampaign(currentUser, existing)
     ? '<button type="button" class="btn btn-quiet admin-danger-link" data-delete-campaign>' + icon('trash') + 'Eliminar campaña</button>' : '';
   const footer = deleteBtn + '<button type="button" class="btn btn-quiet" data-dialog-close>Cancelar</button><button type="submit" form="campaign-form" class="btn btn-primary">' + icon('check') + (existing ? 'Guardar cambios' : 'Crear campaña') + '</button>';
   openDialog({
@@ -1579,6 +1683,14 @@ function openCampaignForm(campaignId = null) {
           contexto: form.querySelector('[name="contexto"]').value,
           centros: form.querySelector('[name="centros"]').value
         };
+        const whatsappNumero = form.querySelector('[name="whatsappNumero"]');
+        if (whatsappNumero) {
+          payload.whatsapp = {
+            numero: whatsappNumero.value,
+            contacto: form.querySelector('[name="whatsappContacto"]').value,
+            mensaje: form.querySelector('[name="whatsappMensaje"]').value
+          };
+        }
         try {
           const saved = saveCampaign(payload, { id: existing?.id || null });
           dialogEl.close();
@@ -1694,6 +1806,7 @@ async function handleRootClick(event) {
       tone: 'danger'
     });
     if (confirmed) {
+      clearOutbox();
       resetDemo();
       await resetAuthDemo();
       window.location.replace('acceso.html?reset=1');
@@ -1704,6 +1817,18 @@ async function handleRootClick(event) {
     await refreshLive({ force: true });
     if (status.error) toast(status.error, 'error');
     else toast('Libro actualizado desde GitHub.', 'success');
+    return;
+  }
+  if (action === 'sync-now') {
+    try {
+      const result = await flushOutbox();
+      if (!result.online) toast('Sin conexión. Los cambios siguen en la cola y se enviarán al volver la señal.', 'info');
+      else if (result.error) toast('No se pudo sincronizar: ' + result.error, 'error');
+      else if (result.synced > 0) toast('Cola sincronizada (' + result.synced + ' cambio' + (result.synced === 1 ? '' : 's') + ').', 'success');
+      else toast('No hay cambios pendientes en la cola.', 'success');
+    } catch (error) {
+      toast(error.message || 'No se pudo sincronizar la cola.', 'error');
+    }
     return;
   }
 }
@@ -1734,6 +1859,7 @@ function wireGlobalEvents() {
     try {
       const text = await file.text();
       importBackup(text);
+      clearOutbox();
       toast('Respaldo importado. El panel ya muestra los datos restaurados.', 'success');
     } catch (error) {
       toast(error.message || 'No se pudo importar el archivo.', 'error');
@@ -1754,6 +1880,9 @@ async function boot() {
     if (!currentUser) { redirectToLogin(); return; }
     initShell();
     wireGlobalEvents();
+    subscribeSync(updateSyncUI);
+    initOffline();
+    updateSyncUI();
     if (!ROUTE_META[window.location.hash.replace('#', '')]) {
       window.history.replaceState(null, '', window.location.pathname + window.location.search + '#resumen');
     }

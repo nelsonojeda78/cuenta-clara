@@ -6,7 +6,11 @@ export const CONFIG = Object.freeze({
   demoMode: true,
   refreshMs: 60000,
   labels: { verified: 'verificado', valid: 'registro-valido', invalid: 'registro-invalido' },
-  docsBase: 'https://github.com/nelsonojeda78/cuenta-clara/blob/main/'
+  docsBase: 'https://github.com/nelsonojeda78/cuenta-clara/blob/main/',
+  // URL pública del sitio. Se usa para los enlaces de las actas PDF.
+  // El manifiesto PWA usa rutas relativas y no depende de este valor.
+  // Al publicar en un subdominio propio, cámbiala por la URL definitiva (con / final).
+  siteUrl: 'https://nelsonojeda78.github.io/cuenta-clara/'
 });
 
 export const REPO_URL = `https://github.com/${CONFIG.repo.owner}/${CONFIG.repo.name}`;

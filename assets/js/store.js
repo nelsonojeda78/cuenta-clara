@@ -2,12 +2,13 @@ import { CONFIG } from './config.js';
 import { seedDb, SEED_VERSION, ORGANIZATIONS, CAMPAIGNS } from './seed.js';
 import { cloneCampaignList, inventoryForCampaign, isVerified, formatNumber, formatUSD, campaignStats } from './data.js';
 import { emptyLedger, loadVerifiedLedger } from './github.js';
+import { normalizeWhatsappChannel } from './whatsapp.js';
 import {
   getCurrentUser, canCreateRecord, canVerifyRecord, canModerateCampaign, canModerateRecord,
-  canEditCampaign, canEditRecord, canManageOrganizations, isAdmin
+  canEditCampaign, canDeleteCampaign, canEditRecord, canManageOrganizations, isAdmin
 } from './auth.js';
 
-const LOCAL_KEY = 'cuenta-clara:demo:v2';
+const LOCAL_KEY = 'cuenta-clara:demo:v3';
 const CHANNEL_NAME = 'cuenta-clara-sync';
 export const RECORD_COLLECTIONS = ['moneyDonations', 'inKindDonations', 'moneyDeliveries', 'inKindDeliveries'];
 export const CAMPAIGN_STATES = ['borrador', 'activa', 'pausada', 'finalizada'];
@@ -84,6 +85,12 @@ function ensureCampaignMeta(campaign) {
   if (!campaign.creadoEn) campaign.creadoEn = (campaign.inicio || '2026-12-01') + 'T08:00:00-05:00';
   if (!campaign.actualizadoPor) campaign.actualizadoPor = 'seed';
   if (!campaign.actualizadoEn) campaign.actualizadoEn = SEED_TIMESTAMP;
+  if (campaign.whatsapp) {
+    try { campaign.whatsapp = normalizeWhatsappChannel(campaign.whatsapp, { campaign }); }
+    catch { campaign.whatsapp = null; }
+  } else {
+    campaign.whatsapp = null;
+  }
   return campaign;
 }
 
@@ -285,7 +292,7 @@ export async function refreshLive(options = {}) {
 }
 
 function assertDemo() {
-  if (!CONFIG.demoMode) throw new Error('La gestión local de la v0.2 requiere demoMode activo. El modo GitHub de esta versión es solo de lectura.');
+  if (!CONFIG.demoMode) throw new Error('La gestión local de la v0.3 requiere demoMode activo. El modo GitHub de esta versión es solo de lectura.');
   if (!state) throw new Error('El almacén aún no está inicializado.');
 }
 
@@ -745,7 +752,8 @@ export function saveCampaign(input, options = {}) {
     if (!canCreate) throw new Error('Tu rol no permite crear campañas.');
   }
   let organizationId = clean(input.organizacionId, 80) || (existing ? existing.organizacionId : (user.organizationId || ''));
-  if (user.role !== 'admin') organizationId = user.organizationId || '';
+  // Moderación global no tiene organización propia: al editar conserva la de la campaña.
+  if (user.role !== 'admin') organizationId = user.organizationId || (existing ? existing.organizacionId : '');
   if (!next.organizations.some((org) => org.id === organizationId)) throw new Error('Selecciona una organización válida.');
   const titulo = clean(input.titulo, 90);
   const provincia = clean(input.provincia, 40);
@@ -760,6 +768,13 @@ export function saveCampaign(input, options = {}) {
   const historia = parseHistory(input.historia, resumen);
   const prioridades = parsePriorities(input.prioridades);
   const centros = parseCenters(input.centros);
+  // El canal de WhatsApp solo lo configura administración o moderación del ámbito.
+  // Un editor/a puede editar la campaña, pero nunca el contacto de ayuda.
+  const canConfigureWhatsapp = canModerateCampaign(user, existing || { organizacionId: organizationId });
+  let whatsapp = existing?.whatsapp ?? null;
+  if (canConfigureWhatsapp && input.whatsapp !== undefined) {
+    whatsapp = normalizeWhatsappChannel(input.whatsapp, { campaign: { titulo } });
+  }
   if (titulo.length < 5) throw new Error('El título de la campaña debe tener al menos 5 caracteres.');
   if (provincia.length < 2) throw new Error('Indica la provincia de la campaña.');
   if (zona.length < 2) throw new Error('Indica la zona o comunidad de la campaña.');
@@ -775,12 +790,12 @@ export function saveCampaign(input, options = {}) {
     campaign = {
       id: uniqueId(slugify(titulo), next.campaigns.map((entry) => entry.id)),
       titulo, provincia, zona, organizacionId: organizationId, categoria, contexto, tema, resumen, historia, metaUsd, inicio, estado,
-      prioridades, centros, creadoPor: user.id, creadoEn: now, actualizadoPor: user.id, actualizadoEn: now
+      prioridades, centros, whatsapp, creadoPor: user.id, creadoEn: now, actualizadoPor: user.id, actualizadoEn: now
     };
     next.campaigns.unshift(campaign);
   } else {
     campaign = existing;
-    Object.assign(campaign, { titulo, provincia, zona, organizacionId: organizationId, categoria, contexto, tema, resumen, historia, metaUsd, inicio, estado, prioridades, centros, actualizadoPor: user.id, actualizadoEn: now });
+    Object.assign(campaign, { titulo, provincia, zona, organizacionId: organizationId, categoria, contexto, tema, resumen, historia, metaUsd, inicio, estado, prioridades, centros, whatsapp, actualizadoPor: user.id, actualizadoEn: now });
   }
   commitDemo(next);
   return campaign;
@@ -792,7 +807,7 @@ export function deleteCampaign(id) {
   const next = clone(state);
   const campaign = next.campaigns.find((entry) => entry.id === id);
   if (!campaign) throw new Error('No se encontró la campaña.');
-  if (!canEditCampaign(user, campaign)) throw new Error('No tienes permiso para eliminar esta campaña.');
+  if (!canDeleteCampaign(user, campaign)) throw new Error('No tienes permiso para eliminar esta campaña. Moderación global puede editarla, pero no eliminarla.');
   const hasRecords = RECORD_COLLECTIONS.some((collection) => next[collection].some((record) => record.campaignId === id));
   if (hasRecords) throw new Error('No puedes eliminar una campaña con movimientos registrados. Puedes pausarla o finalizarla.');
   next.campaigns = next.campaigns.filter((entry) => entry.id !== id);
@@ -823,7 +838,7 @@ export function importBackup(text) {
   } catch {
     throw new Error('El archivo no contiene un JSON válido.');
   }
-  if (!isValidState(parsed)) throw new Error('El archivo no corresponde a un respaldo v0.2 compatible de Cuenta Clara.');
+  if (!isValidState(parsed)) throw new Error('El archivo no corresponde a un respaldo v0.3 compatible de Cuenta Clara. Los respaldos v0.2 se pueden reiniciar desde la demo.');
   const next = prepareDemoState(parsed);
   next.version = SEED_VERSION;
   commitDemo(next);

@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import { seedDb } from '../assets/js/seed.js';
 import {
   overallStats, campaignStats, inventoryForCampaign, pendingItems, donorWall, movements, summarizeItems,
@@ -11,6 +13,9 @@ import {
 
 import * as auth from '../assets/js/auth.js';
 import * as store from '../assets/js/store.js';
+import * as whatsapp from '../assets/js/whatsapp.js';
+import * as acta from '../assets/js/acta.js';
+import * as offline from '../assets/js/offline.js';
 
 const TODAY = '2026-12-26';
 const validMoney = {
@@ -326,7 +331,11 @@ test('auth v0.2: PBKDF2 con sal aleatoria y permisos finos', async () => {
   assert.equal(auth.canEditRecord(editor, editorRecord, campaign), true);
   assert.equal(auth.canEditRecord(editor, { ...editorRecord, verified: true, reviewStatus: 'verificado' }, campaign), false);
   assert.equal(auth.canEditRecord(otherEditor, editorRecord, campaign), false);
-  assert.equal(auth.canEditCampaign(moderator, campaign), false);
+  assert.equal(auth.canEditCampaign(moderator, campaign), true);
+  assert.equal(auth.canDeleteCampaign(moderator, campaign), false);
+  assert.equal(auth.canDeleteCampaign(editor, campaign), true);
+  assert.equal(auth.canDeleteCampaign(otherEditor, campaign), false);
+  assert.equal(auth.canDeleteCampaign(admin, campaign), true);
   assert.equal(auth.canEditCampaign({ id: 'u-mod', role: 'moderator', organizationId: 'org-a' }, campaign), true);
 
   const scoped = auth.scopeStateForUser({
@@ -437,9 +446,288 @@ test('store v0.2: editor registra, moderador decide, auditoría y campañas edit
   await auth.login('admin@cuentaclara.ec', 'AdminDemo2026!');
   const own = store.addMoneyDonation({ campaignId: 'manabi-agua', anonymous: true, amount: 10, method: 'Transferencia', message: '', date: '2026-12-27' });
   assert.throws(() => store.moderateRecord('moneyDonations', own.id, 'verify'), /mismo creaste/);
-  assert.match(store.exportBackup(), /"version": 2/);
+  assert.match(store.exportBackup(), /"version": 3/);
 
   await auth.resetAuthDemo();
   await store.resetDemo();
   delete globalThis.localStorage;
+});
+
+
+/* ---------- v0.3: WhatsApp, acta PDF y cola offline ---------- */
+
+test('whatsapp v0.3: canal por campaña, enlace wa.me y validación', () => {
+  const campaign = seedDb.campaigns.find((entry) => entry.id === 'manabi-agua');
+  assert.ok(campaign.whatsapp);
+  assert.equal(campaign.whatsapp.numero, '593000000000');
+  assert.equal(whatsapp.isExampleWhatsappChannel(campaign), true);
+  assert.equal(whatsapp.formatWhatsappNumber('593987654321'), '+593 98 765 4321');
+  assert.equal(whatsapp.normalizeWhatsappNumber('+593 (98) 765-4321'), '593987654321');
+  const url = whatsapp.buildWhatsappUrl({ ...campaign, whatsapp: { numero: '593 98 765 4321', contacto: 'Equipo de ayuda', mensaje: 'Hola mundo & paz' } });
+  assert.equal(url, 'https://wa.me/593987654321?text=Hola%20mundo%20%26%20paz');
+  // Sin mensaje propio se usa el mensaje de cortesía con el título de la campaña.
+  const generated = whatsapp.buildWhatsappUrl({ titulo: 'Agua limpia para Manabí', estado: 'activa', whatsapp: { numero: '593987654321', contacto: 'Equipo', mensaje: '' } });
+  assert.match(generated, /^https:\/\/wa\.me\/593987654321\?text=/);
+  assert.match(decodeURIComponent(generated.split('?text=')[1]), /Agua limpia para Manabí/);
+  // Una campaña pausada o sin canal no publica el botón.
+  assert.equal(whatsapp.buildWhatsappUrl({ ...campaign, estado: 'pausada' }), null);
+  assert.equal(whatsapp.buildWhatsappUrl({ titulo: 'Sin canal', estado: 'activa' }), null);
+  assert.equal(whatsapp.buildWhatsappUrl({ titulo: 'Número inválido', estado: 'activa', whatsapp: { numero: '123', contacto: 'Equipo' } }), null);
+  // Normalización y errores legibles.
+  const normalized = whatsapp.normalizeWhatsappChannel({ numero: '+593 98 765 4321', contacto: '  Equipo   de ayuda ', mensaje: '   ' }, { campaign: { titulo: 'Campaña de prueba' } });
+  assert.equal(normalized.numero, '593987654321');
+  assert.equal(normalized.contacto, 'Equipo de ayuda');
+  assert.match(normalized.mensaje, /Campaña de prueba/);
+  assert.equal(whatsapp.normalizeWhatsappChannel({ numero: '', contacto: '', mensaje: '' }), null);
+  // Vaciar solo el número oculta el botón aunque el formulario conserve contacto y mensaje.
+  assert.equal(whatsapp.normalizeWhatsappChannel({ numero: '', contacto: 'Equipo', mensaje: 'Mensaje' }), null);
+  assert.equal(whatsapp.formatWhatsappNumber('15551234567'), '+15551234567');
+  assert.throws(() => whatsapp.normalizeWhatsappChannel({ numero: '123', contacto: 'Equipo' }), /8 y 15 dígitos/);
+  assert.throws(() => whatsapp.normalizeWhatsappChannel({ numero: '05931234567', contacto: 'Equipo' }), /empezar por 0/);
+  assert.throws(() => whatsapp.normalizeWhatsappChannel({ numero: '593987654321', contacto: 'X' }), /nombre de la persona/);
+  assert.throws(() => whatsapp.normalizeWhatsappChannel({ numero: '593987654321', contacto: 'Equipo', mensaje: 'x'.repeat(301) }), /300 caracteres/);
+  for (const seedCampaign of seedDb.campaigns) assert.equal(whatsapp.isExampleWhatsappChannel(seedCampaign), true);
+  assert.equal(whatsapp.isExampleWhatsappChannel({ whatsapp: { numero: '593987654321', contacto: 'Equipo real' } }), false);
+});
+
+test('acta v0.3: folio determinista, datos, anonimato e insignias', () => {
+  const campaign = seedDb.campaigns.find((entry) => entry.id === 'manabi-agua');
+  const organization = seedDb.organizations.find((entry) => entry.id === 'raiz-costera');
+  const record = {
+    id: 'dm-acta-001', campaignId: 'manabi-agua', anonymous: false, donor: 'Vecinos de Manta', amount: 125,
+    method: 'Transferencia', date: '2026-12-28', message: 'Con cariño para las familias.', reference: 'TRF-001',
+    evidence: { ref: 'TRF-001', tipo: 'Comprobante de transferencia', resumen: 'Transferencia conciliada por tesorería.' },
+    reviewStatus: 'pendiente', verified: false, createdAt: '2026-12-28T10:00:00-05:00'
+  };
+  const folio = acta.getActaFolio(record);
+  assert.match(folio, /^ACTA-CC-20261228-[0-9A-F]{6}$/);
+  assert.equal(acta.getActaFolio({ ...record, verified: true, reviewStatus: 'verificado', amount: 999 }), folio);
+  assert.equal(acta.getActaFolio({ ...record, date: '2026-12-20', campaignId: 'otra-campana' }), folio);
+  assert.notEqual(acta.getActaFolio({ ...record, id: 'dm-acta-002' }), folio);
+  const now = new Date('2026-12-28T12:00:00');
+  const model = acta.buildActaModel({ record, collection: 'moneyDonations', campaign, organization, now });
+  assert.equal(model.folio, folio);
+  assert.equal(model.isMoney, true);
+  assert.equal(model.typeLabel, 'Donación monetaria');
+  assert.equal(model.donorName, 'Vecinos de Manta');
+  assert.equal(model.statusLabel, 'En verificación');
+  assert.equal(model.amountLabel, '$125');
+  assert.equal(model.method, 'Transferencia');
+  assert.equal(model.organizationName, 'Red Raíz Costera');
+  assert.equal(model.campaignTitle, 'Agua limpia para Manabí');
+  assert.equal(model.reference, 'TRF-001');
+  assert.equal(model.message, 'Con cariño para las familias.');
+  assert.deepEqual(model.badges.map((badge) => badge.label), ['Corazón solidario', 'Grano de arena', 'Guardián del agua']);
+  assert.match(model.publicUrl, /campana\.html\?id=manabi-agua$/);
+  assert.match(model.publicUrl, /^https:\/\/nelsonojeda78\.github\.io\/cuenta-clara\//);
+  assert.match(model.disclaimer, /No constituye comprobante tributario/);
+  assert.equal(model.issuedOnLabel, '28 de diciembre de 2026');
+
+  const verified = acta.buildActaModel({ record: { ...record, verified: true, reviewStatus: 'verificado' }, collection: 'moneyDonations', campaign, organization, now });
+  assert.equal(verified.statusLabel, 'Verificada y publicada');
+  assert.equal(verified.statusShort, 'VERIFICADA');
+
+  const anonymous = acta.buildActaModel({ record: { ...record, anonymous: true, donor: 'Nombre Secreto', message: 'Mensaje privado' }, collection: 'moneyDonations', campaign, organization, now });
+  assert.equal(anonymous.donorName, 'Una mano solidaria');
+  assert.equal(anonymous.message, '');
+  assert.equal(JSON.stringify(anonymous).includes('Nombre Secreto'), false);
+  assert.equal(JSON.stringify(anonymous).includes('Mensaje privado'), false);
+
+  const inKindCampaign = seedDb.campaigns.find((entry) => entry.id === 'guayas-kits');
+  const inKind = acta.buildActaModel({
+    record: { ...record, id: 'de-acta-001', campaignId: 'guayas-kits', items: [{ name: 'Leche en polvo', qty: 12, unit: 'unidades' }, { name: 'Pañales', qty: 3, unit: 'paquetes' }] },
+    collection: 'inKindDonations', campaign: inKindCampaign, organization, now
+  });
+  assert.equal(inKind.isMoney, false);
+  assert.equal(inKind.typeLabel, 'Donación en especie');
+  assert.equal(inKind.items.length, 2);
+  assert.equal(inKind.items[0].name, 'Leche en polvo');
+  assert.deepEqual(inKind.badges.map((badge) => badge.label), ['Corazón solidario', 'Grano de arena', 'Gesto que abriga']);
+  assert.deepEqual(acta.getRecognitions(record, { tema: 'salud' }).map((badge) => badge.label), ['Corazón solidario', 'Grano de arena', 'Manos que cuidan']);
+  assert.throws(() => acta.buildActaModel({ record, collection: 'moneyDeliveries', campaign, organization }), /solo se genera para donaciones/);
+  assert.throws(() => acta.buildActaModel({ record: { ...record, campaignId: 'no-existe' }, collection: 'moneyDonations', campaign: null }), /campaña de la donación ya no está disponible/);
+});
+
+test('store v0.3: WhatsApp solo lo configura administración o moderación', async () => {
+  useMemoryStorage();
+  await auth.initAuth();
+  await auth.login('admin@cuentaclara.ec', 'AdminDemo2026!');
+  await store.initStore();
+  const base = seedDb.campaigns.find((entry) => entry.id === 'manabi-agua');
+  const payload = {
+    titulo: base.titulo, provincia: base.provincia, zona: base.zona, organizacionId: base.organizacionId,
+    categoria: base.categoria, contexto: base.contexto, tema: base.tema, resumen: base.resumen, historia: base.historia,
+    metaUsd: base.metaUsd, inicio: base.inicio, estado: base.estado, prioridades: base.prioridades, centros: base.centros
+  };
+  let saved = store.saveCampaign({ ...payload, whatsapp: { numero: '+593 98 765 4321', contacto: 'Equipo territorial', mensaje: '' } }, { id: 'manabi-agua' });
+  assert.equal(saved.whatsapp.numero, '593987654321');
+  assert.equal(saved.whatsapp.contacto, 'Equipo territorial');
+  assert.match(saved.whatsapp.mensaje, /Agua limpia para Manabí/);
+  assert.throws(() => store.saveCampaign({ ...payload, whatsapp: { numero: '123', contacto: 'Equipo' } }, { id: 'manabi-agua' }), /8 y 15 dígitos/);
+
+  // La moderación del ámbito también puede configurar el canal.
+  auth.logout();
+  await auth.login('moderador@cuentaclara.ec', 'ModeradorDemo2026!');
+  saved = store.saveCampaign({ ...payload, whatsapp: { numero: '+593 99 111 2222', contacto: 'Moderación territorial', mensaje: 'Hola desde moderación.' } }, { id: 'manabi-agua' });
+  assert.equal(saved.whatsapp.numero, '593991112222');
+  assert.equal(saved.whatsapp.contacto, 'Moderación territorial');
+  assert.equal(saved.whatsapp.mensaje, 'Hola desde moderación.');
+
+  auth.logout();
+  await auth.login('editora@cuentaclara.ec', 'EditorDemo2026!');
+  // Un editor/a puede editar la campaña, pero no puede cambiar ni borrar el canal.
+  saved = store.saveCampaign({ ...payload, whatsapp: { numero: '593111111111', contacto: 'Canal no permitido', mensaje: 'No permitido' } }, { id: 'manabi-agua' });
+  assert.equal(saved.whatsapp.numero, '593991112222');
+  assert.equal(saved.whatsapp.contacto, 'Moderación territorial');
+  saved = store.saveCampaign(payload, { id: 'manabi-agua' });
+  assert.equal(saved.whatsapp.numero, '593991112222');
+  const byEditor = store.saveCampaign({ ...payload, titulo: 'Campaña creada por editora', whatsapp: { numero: '593111111111', contacto: 'No permitido' } }, {});
+  assert.equal(byEditor.whatsapp, null);
+  assert.equal(store.getState().campaigns.find((entry) => entry.id === 'manabi-agua').whatsapp.contacto, 'Moderación territorial');
+
+  await auth.resetAuthDemo();
+  await store.resetDemo();
+  delete globalThis.localStorage;
+});
+
+test('offline v0.3: la cola conserva cambios sin conexión y los envía al volver', async () => {
+  const navDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  offline.clearOutbox();
+  const applied = [];
+  offline.setSyncAdapter(async (operation) => { applied.push({ id: operation.id, type: operation.type, attempt: operation.attempts }); return { ok: true }; });
+  const sanitized = offline.sanitizeOfflineDonationPayload({ campaignId: 'manabi-agua', anonymous: true, donor: 'Nombre Privado', message: 'Mensaje privado', amount: 10 });
+  assert.equal(sanitized.donor, '');
+  assert.equal(sanitized.message, '');
+  assert.equal(JSON.stringify(sanitized).includes('Nombre Privado'), false);
+  assert.equal(JSON.stringify(sanitized).includes('Mensaje privado'), false);
+  const publicPayload = offline.sanitizeOfflineDonationPayload({ anonymous: false, donor: 'Colectivo público', message: 'Sumamos.', amount: 20 });
+  assert.equal(publicPayload.donor, 'Colectivo público');
+  assert.equal(publicPayload.message, 'Sumamos.');
+  Object.defineProperty(globalThis, 'navigator', { value: { onLine: false }, configurable: true });
+  const operation = offline.enqueueMutation({ type: 'donation.create', collection: 'moneyDonations', recordId: 'dm-offline-001', payload: { amount: 35 }, actorId: 'usr-admin' });
+  await new Promise((resolve) => setTimeout(resolve, 250));
+  assert.equal(offline.isOnline(), false);
+  assert.equal(offline.getOutbox().length, 1);
+  assert.equal(offline.getSyncState().pending, 1);
+  assert.equal(applied.length, 0);
+
+  Object.defineProperty(globalThis, 'navigator', { value: { onLine: true }, configurable: true });
+  const result = await offline.flushOutbox();
+  assert.equal(result.synced, 1);
+  assert.equal(result.pending, 0);
+  assert.equal(offline.getOutbox().length, 0);
+  assert.deepEqual(applied, [{ id: operation.id, type: 'donation.create', attempt: 1 }]);
+  assert.equal(offline.getSyncState().lastError, null);
+  assert.equal(offline.getSyncState().flash, 'synced');
+
+  // Una operación encolada mientras se envía otra no debe quedar huérfana.
+  const concurrentApplied = [];
+  offline.setSyncAdapter(async (operation) => {
+    concurrentApplied.push(operation.recordId);
+    await new Promise((resolve) => setTimeout(resolve, 70));
+    return { ok: true };
+  });
+  Object.defineProperty(globalThis, 'navigator', { value: { onLine: true }, configurable: true });
+  offline.enqueueMutation({ type: 'donation.create', collection: 'moneyDonations', recordId: 'dm-race-1', payload: {} });
+  await new Promise((resolve) => setTimeout(resolve, 15));
+  offline.enqueueMutation({ type: 'donation.create', collection: 'moneyDonations', recordId: 'dm-race-2', payload: {} });
+  const raceResult = await offline.flushOutbox();
+  assert.equal(raceResult.pending, 0);
+  assert.equal(raceResult.synced, 2);
+  assert.deepEqual(concurrentApplied, ['dm-race-1', 'dm-race-2']);
+  assert.equal(offline.getOutbox().length, 0);
+
+  // Un adaptador que falla conserva la operación y registra el error.
+  offline.setSyncAdapter(async () => { throw new Error('Sin respuesta del servidor'); });
+  Object.defineProperty(globalThis, 'navigator', { value: { onLine: false }, configurable: true });
+  offline.enqueueMutation({ type: 'delivery.create', collection: 'moneyDeliveries', recordId: 'md-offline-001', payload: {} });
+  Object.defineProperty(globalThis, 'navigator', { value: { onLine: true }, configurable: true });
+  const failed = await offline.flushOutbox();
+  assert.equal(failed.synced, 0);
+  assert.equal(failed.pending, 1);
+  assert.match(failed.error, /Sin respuesta/);
+  assert.equal(offline.getOutbox()[0].status, 'error');
+  assert.equal(offline.getOutbox()[0].attempts, 1);
+
+  offline.clearOutbox();
+  offline.setSyncAdapter(null);
+  if (navDescriptor) Object.defineProperty(globalThis, 'navigator', navDescriptor); else delete globalThis.navigator;
+});
+
+
+test('PWA v0.3: manifiesto, iconos y precaché coherentes con los archivos publicados', async () => {
+  const root = path.resolve(import.meta.dirname, '..');
+  const manifest = JSON.parse(await fs.readFile(path.join(root, 'manifest.webmanifest'), 'utf8'));
+  assert.equal(manifest.name, 'Cuenta Clara · Transparencia solidaria');
+  assert.equal(manifest.start_url, './index.html');
+  assert.equal(manifest.display, 'standalone');
+  assert.equal(manifest.theme_color, '#052f2b');
+  assert.ok(manifest.icons.some((icon) => icon.sizes === '192x192'));
+  assert.ok(manifest.icons.some((icon) => icon.sizes === '512x512' && icon.purpose === 'any'));
+  assert.ok(manifest.icons.some((icon) => icon.sizes === '512x512' && icon.purpose === 'maskable'));
+  for (const icon of manifest.icons) {
+    const info = await fs.stat(path.join(root, icon.src));
+    assert.ok(info.size > 500, 'El icono ' + icon.src + ' debe existir.');
+  }
+  const sw = await fs.readFile(path.join(root, 'sw.js'), 'utf8');
+  assert.ok(sw.includes("const VERSION = 'cuenta-clara-v0.3.0'"));
+  assert.ok(sw.includes('assets/vendor/jspdf.umd.min.js'));
+  assert.ok(sw.includes('assets/js/acta.js'));
+  assert.ok(sw.includes('assets/js/offline.js'));
+  assert.equal(sw.includes('jspdf.es.min.js'), false);
+  assert.ok(sw.includes('function isStaticAsset'));
+  assert.ok(sw.includes('function isAppPage'));
+  assert.ok(sw.includes('PRIVATE_PATH'));
+  assert.ok(sw.includes('throw error'));
+  // Todos los scripts y hojas de estilo de la aplicación deben estar precacheados.
+  const precache = [...sw.matchAll(/^\s*'([^']+)',$/gm)].map((match) => match[1]);
+  assert.ok(precache.length >= 30);
+  for (const entry of precache) {
+    const info = await fs.stat(path.join(root, entry));
+    assert.ok(info.size > 0, 'El recurso precacheado ' + entry + ' debe existir.');
+  }
+  for (const asset of ['styles.css', 'admin.css', 'access.css']) assert.ok(precache.includes('assets/css/' + asset));
+  for (const script of ['access', 'acta', 'auth', 'campaign', 'config', 'data', 'github', 'home', 'layout', 'offline', 'panel', 'seed', 'store', 'transparency', 'ui', 'whatsapp']) {
+    assert.ok(precache.includes('assets/js/' + script + '.js'), 'Falta ' + script + '.js en el precaché.');
+  }
+  for (const page of ['index.html', 'transparencia.html', 'campana.html', 'acceso.html', 'panel.html']) {
+    assert.ok(precache.includes(page), 'Falta ' + page + ' en el precaché.');
+    const html = await fs.readFile(path.join(root, page), 'utf8');
+    assert.ok(html.includes('rel="manifest"') && html.includes('manifest.webmanifest'));
+    assert.ok(html.includes('apple-touch-icon'));
+  }
+  assert.match(await fs.readFile(path.join(root, 'assets/js/offline.js'), 'utf8'), /export const SW_CACHE_VERSION = 'cuenta-clara-v0\.3\.0'/);
+  assert.match(await fs.readFile(path.join(root, 'assets/js/layout.js'), 'utf8'), /initOffline\(\)/);
+  assert.match(await fs.readFile(path.join(root, 'assets/js/panel.js'), 'utf8'), /initOffline\(\)/);
+});
+
+
+test('offline v0.3: un fallo con red programa reintento automático con espera creciente', async () => {
+  const navDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  const windowDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  offline.clearOutbox();
+  let attempts = 0;
+  offline.setSyncAdapter(async () => {
+    attempts += 1;
+    throw new Error('Fallo temporal del servidor');
+  });
+  Object.defineProperty(globalThis, 'navigator', { value: { onLine: true }, configurable: true });
+  Object.defineProperty(globalThis, 'window', {
+    value: { setTimeout: globalThis.setTimeout.bind(globalThis), clearTimeout: globalThis.clearTimeout.bind(globalThis) },
+    configurable: true
+  });
+  offline.enqueueMutation({ type: 'donation.create', collection: 'moneyDonations', recordId: 'dm-retry-001', payload: {} });
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  const state = offline.getSyncState();
+  assert.equal(attempts, 1);
+  assert.equal(state.pending, 1);
+  assert.match(state.lastError, /Fallo temporal/);
+  assert.ok(state.nextRetryAt, 'Debe programar el siguiente intento.');
+  const wait = new Date(state.nextRetryAt).getTime() - Date.now();
+  assert.ok(wait > 3000 && wait <= 5000, 'El primer reintento debe esperar unos 5 s.');
+  assert.equal(offline.getOutbox()[0].attempts, 1);
+  offline.clearOutbox();
+  offline.setSyncAdapter(null);
+  if (windowDescriptor) Object.defineProperty(globalThis, 'window', windowDescriptor); else delete globalThis.window;
+  if (navDescriptor) Object.defineProperty(globalThis, 'navigator', navDescriptor); else delete globalThis.navigator;
 });

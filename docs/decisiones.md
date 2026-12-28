@@ -74,13 +74,13 @@ Registro breve de las decisiones que dan forma a Cuenta Clara. Formato inspirado
 
 ## D-008 · Sin dependencias de ejecución
 
-**Estado:** aceptada.
+**Estado:** aceptada; matizada en v0.3 por D-017 (jsPDF vendorizado para actas).
 
 **Contexto:** el portal debe cargar rápido y ser fácil de mantener por voluntarios.
 
 **Decisión:** solo se usan APIs web estándar. Las fuentes se cargan de Google Fonts; los iconos son SVG inline propios. `playwright-core` es únicamente una dependencia de desarrollo para la prueba E2E.
 
-**Consecuencias:** no hay cadena de suministro de paquetes en producción; las fuentes externas pueden fallar y el sitio mantiene una tipografía de respaldo. La prueba E2E no se ejecuta en el job de Pages por requerir navegador.
+**Consecuencias:** no hay bundler ni cadena de suministro npm en ejecución; en v0.3 se añade un único archivo vendorizado de jsPDF con su licencia, cargado solo al generar actas. Las fuentes externas pueden fallar y el sitio mantiene una tipografía de respaldo. La prueba E2E no se ejecuta en el job de Pages por requerir navegador.
 
 ## D-009 · Datos y metadatos de campañas estáticos en v0.1
 
@@ -144,3 +144,43 @@ Registro breve de las decisiones que dan forma a Cuenta Clara. Formato inspirado
 **Decisión:** antes de crear, editar o verificar una entrega en especie se comprueba el inventario verificado; para dinero se comprueba el saldo recaudado menos entregado. Los rechazados y pendientes no afectan totales.
 
 **Consecuencias:** evita dobles compromisos y hace reproducibles los cálculos; los datos importados manualmente o un backend mal implementado podrían saltarse la regla si no se replica del lado servidor.
+
+## D-016 · Contacto por WhatsApp configurado por moderación
+
+**Estado:** aceptada en v0.3.
+
+**Contexto:** la ciudadanía necesita un canal directo para coordinar donativos, pero un enlace de contacto publicado por una organización puede exponer números personales o quedar activo cuando la campaña ya no recibe ayuda.
+
+**Decisión:** cada campaña guarda un canal `whatsapp` (`numero`, `contacto`, `mensaje`). Solo administración o moderación del ámbito puede fijarlo; un editor/a lo ve en solo lectura y el store conserva el existente. La URL `wa.me` se publica únicamente si la campaña está `activa` y el número es válido. No se envían mensajes ni se procesan pagos: la conversación ocurre en WhatsApp.
+
+**Consecuencias:** el contacto queda bajo control de quien modera y se apaga al pausar o finalizar la campaña. La interfaz debe explicar que el canal es externo; los números de ejemplo de la semilla son ficticios. En producción se recomienda una tabla separada con lectura pública solo para campañas activas (ver D-019).
+
+## D-017 · Acta PDF generada en el cliente con jsPDF vendorizado
+
+**Estado:** aceptada en v0.3.
+
+**Contexto:** al registrar un donativo se necesita un comprobante de recepción con reconocimiento para la persona donante y respaldo para la organización, incluso en campo y sin conexión.
+
+**Decisión:** generar en el navegador un acta con jsPDF UMD vendorizado: página de recepción con folio determinista, datos, evidencia y enlace público; y página de reconocimiento con tres insignias, sello y firmas. Con muchos insumos, la tabla puede añadir páginas de detalle antes del reconocimiento. Se descarga al guardar (opcional, marcada por defecto) y desde el detalle. El anonimato oculta nombre y mensaje. El documento aclara que no es comprobante tributario.
+
+**Consecuencias:** no hay servidor que almacene el PDF; el archivo queda en el dispositivo y la organización debe custodiarlo. Se añade una dependencia MIT vendorizada y una prueba de descarga en navegador. El folio no es una validación criptográfica ni un certificado fiscal; en producción conviene añadir un identificador verificable si se requiere.
+
+## D-018 · PWA offline con cola de salida y adaptador de sincronización
+
+**Estado:** aceptada en v0.3; la sincronización entre dispositivos queda pendiente de backend.
+
+**Contexto:** las entregas en sectores rurales suelen ocurrir sin cobertura; perder el registro o duplicarlo al reconectar son riesgos operativos y de rendición de cuentas.
+
+**Decisión:** service worker con precaché del app shell, navegación network-first y recursos cache-first; manifiesto e iconos PWA; cola FIFO en `localStorage` para altas y ediciones de donaciones y entregas; vaciado automático en `online` y al arrancar; reintento ordenado; adaptador local en demo y punto de inyección `setSyncAdapter()` para Supabase. El acta se genera sin red con jsPDF precacheado.
+
+**Consecuencias:** la experiencia offline es real y comprobable, pero en demo no hay sincronización remota ni resolución de conflictos. El backend debe usar el `id` de operación como clave de idempotencia, aplicar RLS y devolver recibos; la cola no debe contener archivos sensibles. El service worker nunca debe cachear respuestas autenticadas.
+
+## D-019 · Cloudflare Pages y Supabase Pro como arquitectura recomendada de producción
+
+**Estado:** aceptada como guía; no implementada en v0.3.
+
+**Contexto:** el dominio `trazagrowth.com` ya está en Cloudflare y el roadmap exige identidad verificada, RLS, evidencias privadas, Realtime, auditoría y respaldo antes de usar datos reales.
+
+**Decisión:** documentar y recomendar Cloudflare Pages para el frontend de producción, Supabase Pro (Auth, Postgres + RLS, Storage privado, Realtime y RPC) en `sa-east-1`, Workers Paid solo si se requiere API propia, R2 para respaldo/evidencia opcional y Resend para correo de Auth. Mantener GitHub Pages como demo. Incluir la ruta alternativa con GitHub Pages + DNS de Cloudflare y la guía completa de costos, seguridad, LOPDP, usabilidad y go/no-go.
+
+**Consecuencias:** la demo actual no se rompe y se separa del sitio con datos reales. La estimación es de ~$30–35/mes más consumo y costos únicos de revisión legal y de seguridad no incluidos; los precios son de lista al 28 de diciembre de 2026 y deben confirmarse. La implementación exige trabajo de backend y no se completa con cambios de frontend.

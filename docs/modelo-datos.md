@@ -6,7 +6,7 @@
 - **Fechas:** cadenas ISO `AAAA-MM-DD` sin hora. Se interpretan como fechas calendario de Ecuador para mostrar; no se usan para cálculos de zona horaria.
 - **Identificadores:** en la demo los registros usan prefijos `dm-`, `de-`, `md-`, `kd-`; los provenientes de GitHub usan `gh-<número de issue>`. El `campaignId` es estable y legible: `manabi-agua`, `esmeraldas-abrigo`, `guayas-kits`, `el-oro-salud`.
 - **Verificación v0.2:** cada registro tiene `reviewStatus` (`pendiente`, `verificado`, `rechazado`) y el booleano heredado `verified`. **Solo los verificados participan en las vistas y totales públicos.**
-- **Datos base:** `seed.js` contiene campañas y organizaciones de demostración (`SEED_VERSION = 2`). La v0.2 añade usuarios, sesión y organizaciones editables en almacenamiento local.
+- **Datos base:** `seed.js` contiene campañas y organizaciones de demostración (`SEED_VERSION = 3`). La v0.2 añadió usuarios, sesión y organizaciones editables; la v0.3 añade el canal de WhatsApp por campaña, las actas PDF derivadas y la cola offline.
 - **Fechas con hora:** los metadatos de auditoría usan ISO 8601 completo; las fechas de negocio siguen siendo `AAAA-MM-DD`.
 
 ## 2. Entidades
@@ -41,10 +41,11 @@
 | `estado` | enum | `borrador`, `activa`, `pausada`, `finalizada`. Solo `activa` admite movimientos nuevos; `borrador` no es público. |
 | `prioridades` | string[] | Necesidades priorizadas (1–8). |
 | `centros` | object[] | `{ nombre, horario, recibe }` (0–8). En la demo los nombres dicen “de ejemplo”. |
+| `whatsapp` | object / null | `{ numero, contacto, mensaje }`; ver 2.10. `null` oculta el botón. |
 | `creadoPor`, `actualizadoPor` | string | ID de usuario que creó / actualizó por última vez. |
 | `creadoEn`, `actualizadoEn` | datetime | Marcas de creación y último cambio. |
 
-**Regla v0.2:** la campaña se gestiona desde el panel (crear, editar, publicar, pausar, finalizar, eliminar si no tiene movimientos). No se puede volver a borrador una campaña con movimientos.
+**Regla v0.3:** la campaña se gestiona desde el panel (crear, editar, publicar, pausar, finalizar, eliminar si no tiene movimientos). No se puede volver a borrador una campaña con movimientos. El canal de WhatsApp solo lo fija administración o moderación del ámbito; un editor/a no puede modificarlo.
 
 ### 2.3 Donación monetaria (`moneyDonation`)
 
@@ -156,6 +157,39 @@ En la versión demo no hay carga de archivos; en el flujo real los archivos pued
 
 Los usuarios viven en `localStorage['cuenta-clara:auth:v1']`, no en el libro de datos. La sesión vive en `cuenta-clara:session:v1` con vencimiento de 8 horas. **Esta capa es de demostración y no es una frontera de seguridad de producción.**
 
+### 2.10 Canal de WhatsApp (`campaign.whatsapp`, v0.3)
+
+| Campo | Tipo | Descripción |
+| --- | --- | --- |
+| `numero` | string | Solo dígitos, 8–15, con código de país y sin `+` ni cero inicial. Ejemplo de la semilla: `593000000000` (ficticio). |
+| `contacto` | string(2–80) | Persona, equipo u organización que atiende. Se muestra junto al botón. |
+| `mensaje` | string(0–300) | Texto prellenado de WhatsApp. Si queda vacío, el store guarda un mensaje de cortesía con el título de la campaña. |
+
+Reglas:
+
+- El canal se guarda como `null` cuando el número está vacío, aunque el formulario conserve contacto o mensaje; así basta vaciar el número para ocultar el botón. Si el número existe pero el contacto está vacío o es demasiado corto, o el número no tiene 8–15 dígitos, el guardado falla con un mensaje legible.
+- `buildWhatsappUrl(campaign)` solo devuelve una URL `https://wa.me/<numero>?text=<mensaje codificado>` si la campaña está `activa` y el número es válido. En `borrador`, `pausada` o `finalizada` devuelve `null` y la interfaz no muestra botón.
+- La URL se construye con `encodeURIComponent`; el contacto y el número son datos institucionales públicos cuando la campaña está activa, no datos personales de donantes.
+- Los números de la semilla son de ejemplo y la interfaz lo advierte; no se debe escribir a un número de ejemplo.
+
+### 2.11 Operación de cola offline (`outboxOperation`, v0.3)
+
+La cola vive en `localStorage['cuenta-clara:outbox:v1']` como un arreglo FIFO. No forma parte del respaldo JSON ni del estado de demo.
+
+| Campo | Tipo | Descripción |
+| --- | --- | --- |
+| `id` | string | Identificador de la operación (`op-…`). En producción se mapea a `client_mutation_id` para idempotencia. |
+| `type` | enum | `donation.create`, `donation.update`, `delivery.create`, `delivery.update`. |
+| `collection` | string | `moneyDonations`, `inKindDonations`, `moneyDeliveries` o `inKindDeliveries`. |
+| `recordId` | string | ID del registro local afectado. |
+| `actorId` | string / null | Usuario que originó el cambio. |
+| `payload` | object | Datos normalizados del formulario. En producción no debe incluir archivos ni datos innecesarios. |
+| `createdAt` | datetime | Momento de encolado. |
+| `attempts` | number | Intentos de envío; se incrementa al fallar. |
+| `status` | enum | `pending` o `error`; las enviadas se eliminan de la cola. |
+
+El adaptador local de la demo confirma la operación contra el mismo almacenamiento. Un adaptador de producción debe enviar el lote a una RPC idempotente y devolver el resultado por operación; si falla una, las siguientes se conservan para el próximo intento.
+
 
 
 ### 3.1 Movimiento unificado (`movement`)
@@ -264,23 +298,27 @@ El cuerpo completo del issue generado por el panel incluye un encabezado legible
 ## 5. Reglas e invariantes
 
 1. **No hay montos negativos, cero, NaN o con más de dos decimales.**
-2. **Toda referencia a campaña debe existir** en `state.campaigns`. Las campañas son datos editables en v0.2; el borrador no admite movimientos.
+2. **Toda referencia a campaña debe existir** en `state.campaigns`. Las campañas son editables desde v0.2; el borrador no admite movimientos.
 3. **No se puede verificar una entrega en especie si alguna cantidad supera el stock disponible** (calculado solo con registros verificados). La comprobación se hace en `store.js` antes de mutar.
 4. **No se puede donar “en especie” sin al menos un insumo válido** ni usar unidades fuera de la lista.
 5. **Los registros pendientes no alteran inventario ni totales públicos.**
 6. **Un nombre anónimo nunca se publica** en la vitrina, el libro ni el CSV. En GitHub, el panel directamente omite el campo `donante` cuando `anonimo: true`; además `normalizeIssueRecord` fuerza `"Anónimo"` y borra el mensaje.
 7. **Las entregas de dinero no pueden superar el saldo disponible verificado** (`recaudado − entregado`). Se comprueba al crear, editar y verificar. Si un registro verificado se retira, los totales y el saldo se recalculan.
-8. **La evidencia es texto con referencia en la demo v0.2**; no hay carga de archivos. En GitHub puede adjuntarse al issue, siempre que esté redactada.
+8. **La evidencia es texto con referencia en la demo v0.3**; no hay carga de archivos. En GitHub puede adjuntarse al issue, siempre que esté redactada.
 9. **Quien crea no modera:** el store rechaza verificar/rechazar un registro si `createdBy === currentUser.id`.
 10. **Un registro verificado no se edita directamente:** debe retirarse la verificación, corregirse y volver a moderación.
 11. **Editar o corregir devuelve el registro a `pendiente`**, limpia verificación/observación vigente y agrega `edited` o `resubmitted` a `audit`.
 12. **Retirar una verificación** cambia a `rechazado`, conserva el motivo, deja `verified: false` y agrega `verification_withdrawn`.
 13. **Un registro `rechazado` no suma ni aparece en el libro público.** El autor ve el motivo y puede corregirlo.
 14. **Los borradores no son públicos** y no cuentan en totales ni estadísticas; las campañas pausadas o finalizadas sí, para rendir cuentas.
+15. **El canal de WhatsApp solo lo cambia administración o moderación.** El editor/a puede editar otros campos y el canal anterior se conserva; al crear una campaña como editor/a, `whatsapp` queda en `null`.
+16. **El botón de WhatsApp solo se publica en campañas activas** con número válido. Pausar o finalizar la campaña lo oculta sin borrar la configuración.
+17. **El folio del acta es determinista** a partir del `id` y del `createdAt` inmutables del registro; no cambia si se corrige la fecha, se mueve de campaña, se verifica o se rechaza. El acta no se guarda en `state`; se genera bajo demanda. El acta de un registro anónimo no revela nombre ni mensaje.
+18. **La cola offline no se mezcla con el respaldo** y se vacía al restablecer la demo o importar un respaldo. Cada operación debe aplicarse una sola vez en el backend mediante su identificador de idempotencia. **El payload encolado de una donación anónima elimina `donor` y `message`**; nunca se persiste el nombre real en la cola. Si hay red y una operación falla, se reintenta con espera creciente (5 s, 10 s… hasta 60 s) mientras la pestaña siga abierta; al recuperar la señal o recargar se intenta de nuevo.
 
 ## 6. Respaldo e importación
 
-`exportBackup()` (solo administración) produce un JSON con `version`, campañas, organizaciones y las cuatro colecciones, incluidos pendientes/rechazados y su auditoría. **No incluye usuarios, hashes ni sesiones.** `importBackup(text)` (solo administración) valida forma y versión, completa metadatos faltantes con `prepareDemoState` y reemplaza el estado local de datos. Las cuentas locales permanecen. No usar con datos de producción en la demo compartida.
+`exportBackup()` (solo administración) produce un JSON con `version: 3`, campañas (incluido `whatsapp`), organizaciones y las cuatro colecciones, incluidos pendientes/rechazados y su auditoría. **No incluye usuarios, hashes, sesiones, cola offline ni archivos.** `importBackup(text)` (solo administración) valida forma y versión 3, completa metadatos faltantes con `prepareDemoState` y reemplaza el estado local de datos; la cola offline se vacía para no reenviar operaciones obsoletas. Las cuentas locales permanecen. Los respaldos v0.2 no se importan en v0.3. No usar con datos de producción en la demo compartida.
 
 ## 7. Ejemplo de consulta
 
@@ -304,6 +342,8 @@ Estas funciones son puras y se prueban en `tests/cuenta-clara.test.mjs`.
 - `canVerifyRecord(user, record, campaign)`: admin o moderador del ámbito, y `record.createdBy !== user.id`.
 - `canEditRecord(user, record, campaign)`: admin o editor del ámbito, solo si el registro no está verificado.
 - `canEditCampaign(user, campaign)`: admin, o editor/moderador de la organización (moderador global: cualquiera).
+- `canDeleteCampaign(user, campaign)`: admin, o editor/moderador **con organización propia** que coincida. Moderación global puede editar, pero no eliminar campañas.
+- **WhatsApp:** solo `canModerateCampaign(user, campaign)` puede fijar el canal; `saveCampaign` ignora el `whatsapp` entrante si quien guarda no tiene ese permiso y conserva el existente. La lectura pública del canal requiere `estado === 'activa'`.
 - `canManageOrganizations` / `canManageTeam`: solo admin.
 - `scopeStateForUser(state, user)`: devuelve solo organizaciones, campañas y registros del ámbito cuando el rol no es admin ni moderador global.
 

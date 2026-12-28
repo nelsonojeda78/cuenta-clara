@@ -1,5 +1,6 @@
 import { CONFIG, REPO_URL, ISSUES_URL, docsUrl } from './config.js';
 import { icon, iconSprite, openDialog } from './ui.js';
+import { initOffline, getSyncState, subscribeSync } from './offline.js';
 
 export function brandMark(extraClass = '') {
   return '<span class="brand-mark ' + extraClass + '" aria-hidden="true">' +
@@ -91,7 +92,7 @@ export function showDemoInfo() {
     content: [
       '<div class="info-callout">' + icon('info') + '<p><strong>Cuenta Clara</strong> es una base funcional para que organizaciones y colectivos publiquen sus cuentas de ayuda solidaria.</p></div>',
       '<p>Esta versión publicada usa <strong>datos de ejemplo</strong>. Las campañas, organizaciones, donantes, montos y comprobantes fueron creados para probar la experiencia; no corresponden a recaudaciones reales.</p>',
-      '<p>La v0.2 incorpora acceso con cuentas, roles y moderación. En esta demo la autenticación y los datos viven solo en este navegador; no uses contraseñas reales.</p>',
+      '<p>La v0.3 incorpora acceso con cuentas y roles, contacto por WhatsApp, actas PDF y trabajo sin conexión. En esta demo la autenticación, los datos y la cola de sincronización viven solo en este navegador; no uses contraseñas reales.</p>',
       '<p>Para operar con organizaciones reales hace falta conectar un backend de identidad y datos. La documentación explica el estado actual, el flujo de moderación y la ruta de producción.</p>',
       '<div class="dialog-link-row"><a class="btn btn-secondary btn-sm" href="transparencia.html">Ver libro de ejemplo ' + icon('arrow-right') + '</a><a class="btn btn-quiet btn-sm" href="' + docsUrl('docs/arquitectura.md') + '" target="_blank" rel="noopener">Leer arquitectura ' + icon('external-link') + '</a></div>'
     ].join('\n'),
@@ -106,6 +107,15 @@ export function mountPublicChrome({ active = '' } = {}) {
   document.body.prepend(sprite.firstElementChild);
   const demoRoot = document.getElementById('demo-banner-root');
   if (demoRoot) demoRoot.innerHTML = demoStrip();
+  const offlineRoot = document.createElement('div');
+  offlineRoot.id = 'connectivity-root';
+  offlineRoot.hidden = true;
+  offlineRoot.innerHTML = '<div class="connectivity-strip" role="status" aria-live="polite">' + icon('wifi-off') + '<span>Sin conexión. Estás viendo la última copia guardada en este dispositivo; los datos pueden no estar actualizados. Los registros que hagas desde el panel se sincronizarán al volver la señal.</span></div>';
+  if (demoRoot) demoRoot.insertAdjacentElement('afterend', offlineRoot); else document.body.prepend(offlineRoot);
+  const updateConnectivity = (sync) => { offlineRoot.hidden = Boolean(sync && sync.online); };
+  updateConnectivity(getSyncState());
+  subscribeSync(updateConnectivity);
+  initOffline();
   const headerRoot = document.getElementById('site-header');
   if (headerRoot) headerRoot.outerHTML = headerMarkup(active);
   const footerRoot = document.getElementById('site-footer');
