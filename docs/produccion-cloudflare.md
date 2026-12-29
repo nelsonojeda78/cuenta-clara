@@ -5,10 +5,11 @@
 | Dato | Valor |
 | --- | --- |
 | Versión de la guía | 1.0 · diciembre de 2026 |
-| Producto de partida | Cuenta Clara v0.3: PWA estática, panel local y outbox simulado |
+| Producto de partida | Cuenta Clara v0.3.1: PWA estática, panel local, outbox simulado y capa móvil |
 | Repositorio | [nelsonojeda78/cuenta-clara](https://github.com/nelsonojeda78/cuenta-clara) |
 | Demo publicada | [nelsonojeda78.github.io/cuenta-clara](https://nelsonojeda78.github.io/cuenta-clara/) |
-| Dominio | `trazargrowth.com`, ya propiedad del usuario y con DNS en Cloudflare |
+| Dominio | `trazagrowth.com`, ya propiedad del usuario y con DNS en Cloudflare |
+| Subdominio de producción | `cuentaclara.trazagrowth.com`: pendiente de registro DNS y credenciales (ver Fase 1) |
 | Precios de lista consultados | 28 de diciembre de 2026 (hora de Ecuador) |
 | Moneda | Dólares de EE. UU. (USD) |
 
@@ -104,6 +105,8 @@ Fuera de la plataforma: el botón de **WhatsApp** de una campaña es un enlace `
 | Mantenimiento | Ya está funcionando; cero migración | Requiere conectar el repositorio y separar la configuración de producción |
 
 **Recomendación:** usar **Cloudflare Pages para el sitio de producción** en `cuentaclara.trazagrowth.com` y conservar **GitHub Pages como demo** en `nelsonojeda78.github.io/cuenta-clara/`. Es la opción que permite tener cabeceras de seguridad versionadas, TLS gestionado por Cloudflare y una demo separada. La ruta con GitHub Pages es perfectamente válida si prefieres no migrar; en ese caso el subdominio se configura en GitHub y las cabeceras se añaden con el proxy naranja de Cloudflare y Transform Rules, aceptando que el sitio de `github.io` pasará a redirigir al subdominio. Los pasos de ambas rutas están en la Fase 1.
+
+> **Estado del subdominio al 29 de diciembre de 2026.** `cuentaclara.trazagrowth.com` todavía no tiene registro DNS y el entorno de desarrollo no dispone de credenciales de Cloudflare, así que la Fase 1 aún no se ha ejecutado: la demo publicada sigue únicamente en GitHub Pages. Mientras no exista el `CNAME`, el subdominio no resuelve. Para un ejemplo inmediato se puede usar la ruta de GitHub Pages de la Fase 1 (solo requiere crear el registro en Cloudflare y configurar el dominio en GitHub); para una instancia de producción con datos compartidos hay que completar además las Fases 2–10 con Supabase, Auth, evidencias y respaldos.
 
 ### 1.4 Costos por escenario
 
@@ -206,7 +209,7 @@ Reglas: nada de secretos en el repositorio, en capturas, en issues ni en mensaje
 
 ## 3. Fase 1: DNS, subdominio y HTTPS
 
-El DNS de `trazargrowth.com` está en Cloudflare. **No cambies los nameservers** ni toques los registros existentes del dominio raíz o del correo. Solo se añade un registro para el subdominio nuevo. Hay dos rutas; elige una:
+El DNS de `trazagrowth.com` está en Cloudflare. **No cambies los nameservers** ni toques los registros existentes del dominio raíz o del correo. Solo se añade un registro para el subdominio nuevo. Hay dos rutas; elige una:
 
 - **Ruta A · GitHub Pages con dominio personalizado:** más rápida si no quieres migrar el hosting. El sitio se sirve desde el repositorio actual.
 - **Ruta B · Cloudflare Pages (recomendada para producción):** el subdominio de producción se sirve desde Cloudflare y GitHub Pages queda como demo.
@@ -1560,7 +1563,7 @@ El cronograma es orientativo y supone dedicación parcial de un equipo pequeño.
 
 | Rol | Responsabilidades |
 | --- | --- |
-| Dueño del proyecto (titular de `trazargrowth.com`) | Presupuesto, cuentas y dominios, aprobación de política y de go/no-go, relación con la organización piloto |
+| Dueño del proyecto (titular de `trazagrowth.com`) | Presupuesto, cuentas y dominios, aprobación de política y de go/no-go, relación con la organización piloto |
 | Líder técnico / desarrollo frontend | Adaptador Supabase, Auth, outbox, Realtime, PWA, cabeceras, pruebas de interfaz |
 | Desarrollo backend / Supabase | Migraciones, RLS, RPC, Storage, Edge Functions, respaldos técnicos |
 | Operación / soporte | Invitaciones, altas y bajas, monitoreo, alertas, incidentes, revisión de auditoría |

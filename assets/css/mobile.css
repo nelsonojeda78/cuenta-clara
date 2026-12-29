@@ -1,0 +1,460 @@
+/* ==========================================================================
+   Cuenta Clara · capa móvil v0.3.1
+   Cargada después de styles.css, admin.css y access.css.
+   Objetivos: legibilidad en teléfono, controles táctiles, tablas como tarjetas,
+   diálogos tipo hoja inferior con cabecera/pie fijos y cero desbordamiento
+   horizontal del viewport. Los estilos de escritorio no se modifican.
+   ========================================================================== */
+@media (max-width: 900px) {
+  /* ---------- Base, controles y contención horizontal ---------- */
+  html, body { max-width: 100%; overflow-x: hidden; overflow-x: clip; }
+  body { font-size: 16px; }
+  input:not([type="checkbox"]):not([type="radio"]), select, textarea { font-size: 16px !important; }
+  .control { min-height: 48px; padding: 0 13px; border-radius: 12px; }
+  textarea.control { padding: 11px 13px; min-height: 96px; line-height: 1.55; }
+  .btn { min-height: 48px; font-size: 14px; padding-inline: 22px; }
+  .btn-sm { min-height: 44px; padding-inline: 15px; font-size: 13px; }
+  .btn .icon { width: 18px; height: 18px; }
+  .icon-btn { width: 44px; height: 44px; }
+  .chip { min-height: 36px; padding-inline: 12px; font-size: 13px; }
+  .eyebrow { font-size: 12px; letter-spacing: 0.12em; }
+  .link-arrow { font-size: 14px; }
+  .toast { padding: 14px 15px; font-size: 14px; line-height: 1.5; }
+  .toast-root { right: 12px; bottom: 12px; width: min(390px, calc(100% - 24px)); }
+  .fine-print { font-size: 12.5px; line-height: 1.55; }
+  .demo-strip { font-size: 12.5px; }
+  .demo-strip-more { font-size: 12.5px; }
+  .connectivity-strip { font-size: 13px; line-height: 1.5; }
+  .empty-state p { font-size: 14px; line-height: 1.6; }
+  .empty-state h2, .empty-state h3 { font-size: 27px; }
+
+  /* ---------- Diálogos: hoja inferior, cabecera y pie siempre visibles ---------- */
+  .dialog { inset: auto 0 0 0; width: 100%; max-width: 100%; max-height: 92vh; max-height: 92dvh; margin: 0; overflow: hidden; border-radius: 24px 24px 0 0; box-shadow: 0 -24px 70px -22px rgba(0, 0, 0, 0.5); }
+  .dialog-sm, .dialog-lg { width: 100%; max-width: 100%; }
+  .dialog-panel { display: flex; flex-direction: column; min-height: 0; max-height: 92vh; max-height: 92dvh; }
+  .dialog-head { flex: none; align-items: flex-start; gap: 10px; padding: 18px 18px 12px; background: var(--surface); }
+  .dialog-head > div { min-width: 0; }
+  .dialog-title { font-size: 25px; line-height: 1.12; overflow-wrap: anywhere; }
+  .dialog-desc { margin-top: 6px; font-size: 13.5px; line-height: 1.55; }
+  .dialog-close { flex: none; width: 44px; height: 44px; margin: -4px -4px 0 0; }
+  .dialog-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 14px 18px 18px; }
+  .dialog-body:focus-visible { outline: 2px solid var(--brand); outline-offset: -3px; border-radius: 6px; }
+  .dialog-body > p, .info-callout p, .confirm-message { font-size: 15px; line-height: 1.65; }
+  .dialog-footer { flex: none; display: grid; grid-template-columns: 1fr; gap: 8px; padding: 12px 18px 14px; padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); background: var(--surface-2); }
+  .dialog-footer .btn { width: 100%; min-height: 48px; font-size: 14px; justify-content: center; }
+  .dialog-footer .admin-danger-link { white-space: normal; }
+  .dialog-link-row { display: grid; grid-template-columns: 1fr; gap: 8px; }
+  .dialog-link-row .btn { width: 100%; }
+  .evidence-hero { padding: 12px 13px; }
+  .evidence-hero p { font-size: 13px; line-height: 1.55; }
+  .evidence-grid { gap: 12px 12px; }
+  .evidence-grid dt { font-size: 11px; }
+  .evidence-grid dd { font-size: 14px; line-height: 1.55; }
+  .review-reason { padding: 12px; }
+  .review-reason strong { font-size: 13px; }
+  .review-reason p { font-size: 13px; line-height: 1.55; }
+  .review-reason small { font-size: 11px; }
+  .audit-block h3 { font-size: 12px; }
+  .audit-list strong { font-size: 13px; }
+  .audit-list small { font-size: 11.5px; }
+  .audit-list p { font-size: 12.5px; line-height: 1.5; }
+  .admin-anon-note { font-size: 11.5px; }
+
+  .admin-table td > *, .ledger-table td > * { grid-column: 2; min-width: 0; }
+  .admin-nav-badge { min-width: 24px; height: 24px; font-size: 11.5px; }
+  .admin-mode-label { font-size: 11px; }
+  .admin-top-kicker { font-size: 11px; }
+  .admin-health-grid span { font-size: 12px; }
+  .admin-health-grid small { font-size: 12px; }
+  .admin-health-grid .admin-health-date { font-size: 16px; }
+  .footer-col h2 { font-size: 12.5px; letter-spacing: 0.1em; }
+  .footer-link-arrow { font-size: 13.5px; }
+  .admin-settings-actions .admin-small-link { font-size: 12px; }
+
+  /* ---------- Tablas del panel y del libro como tarjetas apiladas ---------- */
+  .admin-main, .admin-content { max-width: 100%; }
+  .admin-content { overflow-x: hidden; overflow-x: clip; }
+  .admin-table-card { overflow: visible; }
+  .admin-table-scroll, .ledger-table-wrap { overflow: visible; border: 0; border-radius: 0; }
+  .admin-table, .admin-table-deliveries, .ledger-table { display: block; width: 100%; min-width: 0; border-collapse: separate; }
+  .admin-table thead, .ledger-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .admin-table tbody, .ledger-table tbody { display: grid; gap: 11px; }
+  .admin-table tbody tr, .ledger-table tbody tr { display: grid; gap: 9px; padding: 14px; border: 1px solid var(--line); border-radius: 17px; background: var(--surface); }
+  .admin-table tbody tr:hover, .ledger-table tbody tr:hover { background: var(--surface); }
+  .admin-table td, .ledger-table td { display: grid; grid-template-columns: 86px minmax(0, 1fr); gap: 8px; align-items: start; min-width: 0; padding: 0; border: 0; color: var(--ink-2); font-size: 13.5px; line-height: 1.5; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+  .admin-table td::before, .ledger-table td::before { content: attr(data-label); padding-top: 1px; color: var(--muted-2); font-size: 10.5px; font-weight: 800; letter-spacing: 0.06em; line-height: 1.5; text-transform: uppercase; }
+  .admin-table td[colspan], .ledger-table td[colspan] { display: block; }
+  .admin-table td[colspan]::before, .ledger-table td[colspan]::before { display: none; }
+  .admin-table td.admin-cell-action { display: block; padding-top: 2px; }
+  .admin-table td.admin-cell-action::before { display: none; }
+  .admin-table td.admin-cell-action .admin-row-link { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 46px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface-2); color: var(--brand-dark); font-size: 13.5px; font-weight: 800; text-decoration: none; }
+  .admin-table-empty { max-width: none; margin: 0; padding: 16px 6px; }
+  .admin-table-empty strong { font-size: 14px; }
+  .admin-table-empty p { font-size: 13px; }
+  .admin-person { min-width: 0; max-width: none; align-items: flex-start; }
+  .admin-person strong { overflow: visible; font-size: 14px; line-height: 1.4; text-overflow: clip; white-space: normal; }
+  .admin-person small { font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+  .admin-person .avatar { width: 34px; height: 34px; font-size: 10.5px; }
+  .admin-campaign-cell { max-width: none; font-size: 13px; }
+  .admin-cell-date { font-size: 13px; white-space: normal; }
+  .admin-cell-amount { font-size: 15px; }
+  td > .admin-cell-amount + small { font-size: 12px; }
+  .admin-cell-items { max-width: none; font-size: 13px; }
+  .admin-delivery-cell { max-width: none; }
+  .admin-delivery-cell strong { font-size: 14px; }
+  .admin-delivery-cell small { font-size: 12.5px; line-height: 1.5; -webkit-line-clamp: 4; }
+  .admin-evidence-cell strong { font-size: 13px; }
+  .admin-evidence-cell small { font-size: 12px; line-height: 1.45; }
+  .admin-team-table td:last-child { display: block; }
+  .admin-team-table td.admin-cell-action { display: block; }
+  .ledger-table td:last-child { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .ledger-table td:last-child::before { flex-basis: 100%; }
+  .ledger-date { font-size: 13px; white-space: normal; }
+  .ledger-movement { min-width: 0; align-items: flex-start; gap: 10px; }
+  .ledger-movement strong { max-width: none; font-size: 14px; }
+  .ledger-movement small { max-width: none; font-size: 12.5px; line-height: 1.45; }
+  .ledger-amount { font-size: 14.5px; }
+  .ledger-item-detail { min-width: 0; font-size: 13px; }
+  .ledger-campaign-cell { max-width: none; font-size: 13px; }
+  .ledger-view-btn { min-height: 40px; padding: 8px 0; font-size: 12.5px; }
+  .ledger-empty { font-size: 14px; }
+
+  /* ---------- Portal público: escala legible ---------- */
+  .hero-lead { font-size: 16px; line-height: 1.7; }
+  .section-lead { font-size: 16px; line-height: 1.7; }
+  .trust-lead { font-size: 16px; line-height: 1.7; }
+  .trust-list p { font-size: 14px; line-height: 1.6; }
+  .step-card p { font-size: 14px; line-height: 1.6; }
+  .step-number { font-size: 13px; }
+  .campaign-summary { font-size: 15px; line-height: 1.6; }
+  .campaign-goal, .campaign-org { font-size: 13px; }
+  .campaign-card-foot { font-size: 13.5px; }
+  .campaign-art-kind, .campaign-art-province, .campaign-art-label { font-size: 12.5px; }
+  .campaign-org-dot { width: 32px; height: 32px; font-size: 10px; }
+  .filter-chip { min-height: 44px; padding-inline: 16px; font-size: 13.5px; }
+  .live-card-title { font-size: 12.5px; }
+  .live-card-label { font-size: 13.5px; }
+  .live-mini-label { font-size: 12.5px; }
+  .stat-label { font-size: 12px; letter-spacing: 0.07em; }
+  .stat-note { font-size: 12px; }
+  .stat-value { font-size: 32px; }
+  .ledger-board-kicker { font-size: 12px; }
+  .ledger-total small { font-size: 12px; }
+  .ledger-legend { font-size: 13px; }
+  .ledger-row-label { font-size: 14px; }
+  .ledger-card-link { font-size: 14px; }
+  .ledger-evidence-note small { font-size: 11.5px; }
+  .ledger-evidence-note strong { font-size: 13.5px; }
+  .proof-quiet, .proof-card p { font-size: 14.5px; line-height: 1.6; }
+  .proof-date { font-size: 12.5px; }
+  .proof-campaign { font-size: 13px; }
+  .proof-amount { font-size: 12.5px; }
+  .cta-copy p { font-size: 15.5px; line-height: 1.7; }
+  .cta-receipt > p { font-size: 13.5px; }
+  .cta-receipt-row { font-size: 13.5px; }
+  .cta-receipt-stamp { font-size: 11px; }
+  .footer-col a { font-size: 14px; }
+  .footer-brand p, .footer-note p { font-size: 14px; line-height: 1.65; }
+  .footer-tag { font-size: 12px; }
+  .footer-bottom { font-size: 12px; line-height: 1.6; }
+  .footer-link-arrow { font-size: 13.5px; }
+  .breadcrumbs { font-size: 13px; }
+  .campaign-hero .campaign-summary-lead { font-size: 16px; line-height: 1.65; }
+  .campaign-hero-meta { font-size: 13px; }
+  .campaign-hero-meta .icon { width: 16px; height: 16px; }
+  .campaign-hero-art-label { font-size: 11.5px; letter-spacing: 0.08em; }
+  .campaign-hero-art-province { font-size: 13px; }
+  .campaign-hero-art-note small { font-size: 11px; }
+  .campaign-hero-art-note strong { font-size: 12.5px; }
+  .story-card p, .campaign-content .content-card p { font-size: 15.5px; line-height: 1.75; }
+  .content-card h2 { font-size: 30px; }
+  .content-card h3 { font-size: 15px; }
+  .priority-pill { padding: 9px 13px; font-size: 13px; }
+  .movement-title { font-size: 14.5px; }
+  .movement-meta { font-size: 12.5px; line-height: 1.45; }
+  .movement-amount { font-size: 14px; }
+  .movement-side .ledger-view-btn { font-size: 12.5px; }
+  .ledger-foot { font-size: 13px; line-height: 1.55; }
+  .donate-card-kicker { font-size: 12.5px; }
+  .donate-of { font-size: 13px; }
+  .donate-of strong { font-size: 13.5px; }
+  .donate-breakdown-row { font-size: 13.5px; }
+  .donate-breakdown-row strong { font-size: 14.5px; }
+  .donate-fine { font-size: 12.5px; line-height: 1.55; }
+  .help-card > p { font-size: 14px; line-height: 1.6; }
+  .help-whatsapp-head strong { font-size: 15px; }
+  .help-whatsapp-head p { font-size: 13.5px; line-height: 1.55; }
+  .help-whatsapp-note { font-size: 12.5px; line-height: 1.5; }
+  .help-whatsapp .btn { font-size: 14px; }
+  .help-center strong { font-size: 14px; }
+  .help-center p { font-size: 13px; line-height: 1.55; }
+  .help-demo-warning { font-size: 12.5px; line-height: 1.55; }
+  .help-needs h3 { font-size: 12px; letter-spacing: 0.07em; }
+  .need-row { font-size: 13.5px; }
+  .content-empty { font-size: 14px; line-height: 1.55; }
+  .t-stat-label { font-size: 12px; }
+  .t-stat-note { font-size: 12px; }
+  .panel-card-head p { font-size: 13.5px; line-height: 1.55; }
+  .bar-line-tag { font-size: 11.5px; }
+  .campaign-bar-name { font-size: 13.5px; }
+  .campaign-bar-numbers { font-size: 12.5px; }
+  .donor-tile-name { font-size: 13.5px; }
+  .donor-tile-meta { font-size: 12px; }
+  .donor-tile { min-height: 76px; }
+  .segmented button { min-height: 44px; padding-inline: 12px; font-size: 13.5px; }
+  .ledger-tools .control, .ledger-filters .control { font-size: 16px; }
+  .avatar { font-size: 10.5px; }
+  .page-hero-copy p, .page-hero-lead { font-size: 15.5px; line-height: 1.65; }
+  .demo-strip-text { display: none; }
+
+  /* ---------- Acceso ---------- */
+  .access-layout { width: 100%; max-width: 100%; min-width: 0; }
+  .access-pitch, .access-panel, .access-card, .access-form, .access-demo { min-width: 0; max-width: 100%; }
+  .access-lead { font-size: 16px; line-height: 1.7; }
+  .access-point strong { font-size: 15px; }
+  .access-point p { font-size: 14px; line-height: 1.6; }
+  .access-point-icon { width: 40px; height: 40px; font-size: 12.5px; }
+  .access-card-head p { font-size: 14px; line-height: 1.55; }
+  .access-field > span:first-child { font-size: 13.5px; }
+  .access-field .control { min-height: 50px; }
+  .access-password-toggle { min-height: 44px; padding-inline: 12px; font-size: 13.5px; }
+  .access-notice { font-size: 13.5px; line-height: 1.5; padding: 11px 12px; }
+  .access-demo-head span { font-size: 13.5px; }
+  .access-demo-head small { font-size: 12.5px; }
+  .demo-account { min-height: 62px; padding: 10px 11px; gap: 11px; }
+  .demo-account-icon { width: 36px; height: 36px; }
+  .demo-account-icon .icon { width: 18px; height: 18px; }
+  .demo-account-copy strong { font-size: 13.5px; }
+  .demo-account-copy small { overflow: visible; font-size: 12px; line-height: 1.45; text-overflow: clip; white-space: normal; }
+  .demo-account-arrow { width: 28px; height: 28px; }
+  .access-fine { font-size: 12.5px; line-height: 1.6; }
+  .access-back .link-arrow { font-size: 14px; }
+
+  /* ---------- Panel: shell, navegación y tipografía ---------- */
+  .admin-body { font-size: 15px; }
+  .admin-sidebar { width: min(310px, 88vw); padding: 22px 16px 18px; }
+  .admin-topbar { min-height: 72px; padding: 10px 16px; gap: 10px; }
+  .admin-topbar-copy h1 { font-size: 24px; }
+  .admin-top-kicker { font-size: 11px; letter-spacing: 0.1em; }
+  .admin-menu-btn { width: 44px; height: 44px; }
+  .admin-menu-btn .icon { width: 21px; height: 21px; }
+  .admin-nav-link { min-height: 48px; font-size: 14.5px; }
+  .admin-nav-label { font-size: 11.5px; }
+  .admin-mode-card { padding: 15px 14px 14px; }
+  .admin-mode-card strong { font-size: 14px; }
+  .admin-mode-card p { font-size: 13px; line-height: 1.55; }
+  .admin-mode-card a { font-size: 13px; }
+  .admin-mode-label { font-size: 11px; }
+  .admin-user strong { font-size: 13px; }
+  .admin-user small { font-size: 12px; line-height: 1.4; }
+  .admin-page-intro { gap: 14px; margin-bottom: 22px; }
+  .admin-page-intro h2 { font-size: clamp(32px, 8.2vw, 44px); line-height: 1.05; }
+  .admin-page-intro p { font-size: 15px; line-height: 1.65; }
+  .admin-kicker { font-size: 11.5px; }
+  .admin-page-actions .btn { min-height: 48px; font-size: 14px; }
+  .admin-card { padding: 18px 16px; border-radius: 20px; }
+  .admin-card-head h3 { font-size: 24px; }
+  .admin-card-head p { font-size: 13px; line-height: 1.55; }
+  .admin-card-head .admin-kicker { font-size: 11px; }
+  .admin-card-link { font-size: 13px; }
+  .admin-count-chip { min-width: 32px; height: 32px; padding: 0 10px; font-size: 13px; }
+  .admin-small-link { font-size: 12.5px; line-height: 1.5; }
+  .admin-footnote { font-size: 12.5px; line-height: 1.6; }
+  .admin-note { padding: 13px 14px; font-size: 13px; line-height: 1.6; }
+  .admin-note code { font-size: 11.5px; }
+  .admin-info-box, .admin-alert-box { padding: 12px 13px; font-size: 13px; line-height: 1.6; }
+  .admin-info-box code, .admin-check-list code { font-size: 11.5px; }
+  .admin-check-list li { font-size: 13px; line-height: 1.6; }
+  .admin-steps p { font-size: 13px; line-height: 1.55; }
+  .admin-steps strong { font-size: 14px; }
+  .admin-kpi-head { font-size: 12.5px; }
+  .admin-kpi-value { font-size: 34px; }
+  .admin-kpi-foot { font-size: 11.5px; line-height: 1.5; }
+  .admin-kpi-pill { padding: 5px 8px; font-size: 11px; }
+  .admin-kpi-subnote { font-size: 11px; }
+  .admin-mini-label { font-size: 12px; }
+  .admin-mini-metric strong { font-size: 27px; }
+  .admin-mini-metric small { font-size: 11.5px; line-height: 1.5; }
+  .admin-bar-title { font-size: 13.5px; }
+  .admin-bar-numbers { font-size: 12px; white-space: normal; }
+  .admin-legend { font-size: 11.5px; }
+  .admin-pending-copy strong, .admin-activity-copy strong { overflow: visible; font-size: 14px; text-overflow: clip; white-space: normal; }
+  .admin-pending-copy small, .admin-activity-copy small { font-size: 12px; line-height: 1.45; }
+  .admin-pending-more { font-size: 12px; }
+  .admin-row-link { min-height: 36px; padding: 6px 0; font-size: 13px; }
+  .admin-activity-amount { font-size: 12.5px; }
+  .admin-rotation-label strong { overflow: visible; font-size: 13.5px; text-overflow: clip; white-space: normal; }
+  .admin-rotation-label small { font-size: 11.5px; }
+  .admin-rotation-value { font-size: 12.5px; }
+  .admin-empty-mini strong { font-size: 14px; }
+  .admin-empty-mini p { font-size: 13px; }
+  .admin-table-meta { padding: 10px 14px; font-size: 12px; line-height: 1.5; }
+  .admin-table-tools { padding: 14px 14px 13px; }
+  .admin-tabs { gap: 4px; }
+  .admin-tabs button { min-height: 44px; padding: 10px 12px; font-size: 13.5px; }
+  .admin-tabs button > span { min-width: 22px; height: 22px; font-size: 11px; }
+  .admin-toolbar .search-wrap, .admin-toolbar .select-wrap { width: 100%; min-width: 0; flex-basis: 100%; }
+  .admin-toolbar .search-wrap .control, .admin-toolbar .select-wrap .control { min-height: 48px; font-size: 16px; }
+  .admin-table-more .btn { min-height: 44px; font-size: 13px; }
+  .sync-banner { margin: 12px 16px 0; padding: 12px 13px; font-size: 12.5px; line-height: 1.55; }
+  .admin-settings-actions { gap: 9px; }
+  .admin-settings-actions .btn { min-height: 46px; padding-inline: 14px; font-size: 13px; }
+  .admin-settings-actions .admin-small-link { font-size: 12px; }
+  .admin-resource-links > a { padding: 12px 13px; }
+  .admin-resource-links strong { font-size: 13px; }
+  .admin-resource-links small { font-size: 11.5px; line-height: 1.45; }
+  .admin-section-heading h3 { font-size: 28px; }
+  .admin-section-heading p { font-size: 12.5px; line-height: 1.55; }
+  .admin-organization-card { padding: 16px 15px 15px; }
+  .admin-organization-card h3 { font-size: 24px; }
+  .admin-organization-top p { font-size: 12px; }
+  .admin-organization-desc { min-height: 0; font-size: 13.5px; line-height: 1.6; }
+  .admin-organization-stats { font-size: 12px; }
+  .admin-organization-stats b { font-size: 13px; }
+  .admin-organization-monogram { width: 46px; height: 46px; font-size: 16px; }
+  .admin-role-card { padding: 15px; }
+  .admin-role-card strong { font-size: 14px; }
+  .admin-role-card p { font-size: 13px; line-height: 1.55; }
+  .admin-role-icon { width: 40px; height: 40px; }
+  .admin-channel-chip { padding: 4px 8px; font-size: 11px; }
+  .admin-campaign-summary { font-size: 13.5px; line-height: 1.55; }
+  .admin-campaign-org { font-size: 12px; }
+  .admin-campaign-id { font-size: 11.5px; }
+  .admin-campaign-draft-note { font-size: 11px; }
+  .admin-campaign-cover-label { font-size: 11.5px; }
+  .admin-campaign-progress-head { font-size: 12px; }
+  .admin-campaign-stats small { font-size: 11.5px; }
+  .admin-campaign-stats strong { font-size: 15px; }
+  .admin-campaign-actions { gap: 8px; }
+  .admin-campaign-actions .btn { min-height: 44px; font-size: 13px; }
+  .admin-inv-card .admin-card-head h3 { font-size: 22px; }
+  .inv-title-row strong { font-size: 13.5px; }
+  .inv-available { font-size: 12px; }
+  .inv-available b { font-size: 13px; }
+  .inv-sub { font-size: 11.5px; }
+  .admin-inventory-row { gap: 11px; }
+  .admin-bottom-nav { bottom: 8px; padding: 7px; width: calc(100% - 18px); border-radius: 20px; }
+  .admin-bottom-nav a { min-height: 54px; font-size: 11.5px; gap: 3px; }
+  .admin-bottom-nav a .icon { width: 21px; height: 21px; }
+  .admin-content { padding: 20px 16px 112px; }
+
+  /* ---------- Formularios del panel ---------- */
+  .admin-form { gap: 15px; }
+  .form-label { font-size: 13px; line-height: 1.4; }
+  .form-label em { font-size: 10.5px; }
+  .form-hint { font-size: 12px; line-height: 1.5; }
+  .form-type-row { gap: 8px; }
+  .form-type-toggle button { min-height: 44px; padding-inline: 15px; font-size: 13.5px; }
+  .form-type-hint { font-size: 12.5px; line-height: 1.45; }
+  .form-check { gap: 10px; padding: 12px; }
+  .form-check input { width: 18px; height: 18px; margin-top: 1px; }
+  .form-check strong { font-size: 13.5px; line-height: 1.4; }
+  .form-check small { font-size: 12px; line-height: 1.45; }
+  .form-note { font-size: 12px; line-height: 1.55; }
+  .form-error { padding: 11px 12px; font-size: 13px; line-height: 1.5; }
+  .admin-items-head h3 { font-size: 13.5px; }
+  .admin-items-head .btn { min-height: 40px; padding-inline: 11px; font-size: 12.5px; }
+  .admin-items-head .btn .icon { width: 15px; height: 15px; }
+  .admin-item-row { grid-template-columns: minmax(0, 1.2fr) 74px minmax(0, 0.85fr) 44px; gap: 7px; }
+  .admin-item-row .control { min-height: 44px; padding: 0 8px; font-size: 16px; }
+  .admin-remove-row { width: 44px; height: 44px; }
+  .admin-remove-row .icon { width: 17px; height: 17px; }
+  .admin-whatsapp-fieldset { gap: 12px; padding: 12px 12px 13px; }
+  .admin-whatsapp-fieldset legend { font-size: 14px; }
+  .admin-channel-flag { font-size: 10px; }
+  .admin-whatsapp-intro { font-size: 12.5px; line-height: 1.55; }
+  .admin-whatsapp-warning { padding: 9px 10px; font-size: 12px; line-height: 1.5; }
+  .admin-whatsapp-readonly .admin-info-box { font-size: 13px; }
+  .admin-table-tools-plain { padding: 15px 14px 2px; }
+  .admin-page-actions { width: 100%; }
+  .admin-page-actions .btn { flex: 1 1 auto; min-height: 48px; }
+
+  .movement-meta { overflow: visible; white-space: normal; text-overflow: clip; }
+  .movement-row { gap: 10px; }
+  .movement-side { max-width: 44%; }
+  .movement-amount { white-space: normal; text-align: right; }
+  .proof-grid { grid-template-columns: minmax(0, 1fr); }
+  .proof-card { min-width: 0; padding: 20px 18px 19px; }
+  .proof-person > div { min-width: 0; }
+  .proof-name, .proof-campaign { overflow: visible; white-space: normal; text-overflow: clip; }
+  .proof-campaign { font-size: 12.5px; line-height: 1.45; }
+  .proof-name { font-size: 14.5px; line-height: 1.35; }
+  .proof-quote { overflow-wrap: anywhere; font-size: 20px; }
+  .proof-foot { flex-wrap: wrap; gap: 8px 10px; }
+  .proof-amount { max-width: 100%; white-space: normal; line-height: 1.35; }
+  .footer-bottom > span { display: block; }
+  .footer-bottom span span { display: inline; }
+  .footer-bottom { line-height: 1.7; }
+
+  .campaign-meta, .campaign-meta span { font-size: 13px; line-height: 1.45; }
+  .ledger-evidence-note small { font-size: 12.5px; }
+  .campaign-hero-art-note small { font-size: 12.5px; }
+  .campaign-hero-art-label { font-size: 12px; }
+  .campaign-art-label { font-size: 12.5px; }
+  .cta-receipt-stamp { font-size: 12px; }
+  .admin-small-link .link-arrow { font-size: 13px; }
+
+  /* Etiquetas y microcopy que aún tenían reglas base más específicas */
+  .footer-note .footer-link-arrow { display: inline-flex; align-items: center; min-height: 40px; font-size: 13.5px; }
+  .footer-col p { font-size: 13.5px; line-height: 1.65; }
+  .footer-bottom { font-size: 12.5px; }
+  .hero-trust { font-size: 13px; line-height: 1.4; }
+  .float-card small, .live-latest-copy small { font-size: 12px; line-height: 1.35; }
+  .float-card strong { font-size: 12.5px; line-height: 1.35; }
+  .live-latest-copy strong { font-size: 13px; }
+  .live-goal { font-size: 13px; }
+  .campaign-raised small { font-size: 12.5px; }
+  .campaigns-footnote { font-size: 12.5px; line-height: 1.55; }
+  .cta-receipt-top span { font-size: 12px; letter-spacing: 0.07em; }
+  .cta-receipt-top strong { font-size: 12.5px; }
+  .stat-label { font-size: 12.5px; }
+  .stat-note { font-size: 12px; }
+  .t-stat small { font-size: 12.5px; line-height: 1.5; }
+  .page-hero-note { font-size: 12.5px; }
+  .donut-center small { font-size: 12px; }
+  .donut-legend-item { font-size: 13px; }
+  .donut-legend-item strong { font-size: 12.5px; }
+  .saldo-note { font-size: 13px; line-height: 1.55; }
+  .transparency-note { font-size: 13.5px; line-height: 1.6; }
+  .bar-line-tag { font-size: 12px; }
+  .status-badge { min-height: 28px; padding: 4px 10px; font-size: 12px; }
+  .role-badge { min-height: 28px; padding: 3px 10px; font-size: 12px; }
+  .admin-you { padding: 2px 6px; font-size: 10.5px; }
+  .admin-scope-cell { font-size: 13px; }
+  .admin-mode-card .admin-mode-label { font-size: 11.5px; }
+  .admin-topbar .admin-top-kicker { font-size: 11.5px; }
+  .admin-nav-link .admin-nav-badge { min-width: 24px; height: 24px; font-size: 11.5px; }
+  .admin-kpi-subnote { font-size: 12px; }
+  .admin-kpi-pill { font-size: 12px; }
+  .campaign-org-dot { font-size: 10px; }
+}
+
+/* Teléfonos estrechos: ajustes finos de tarjetas, pies y rejillas */
+@media (max-width: 480px) {
+  .admin-table td, .ledger-table td { grid-template-columns: 78px minmax(0, 1fr); gap: 7px; }
+  .admin-table tbody tr, .ledger-table tbody tr { padding: 13px 12px; }
+  .stat-label { font-size: 12.5px; }
+  .stat-note { font-size: 12px; }
+  .stat-value { font-size: 29px; }
+  .donate-total { font-size: 38px; }
+  .dialog-head { padding: 16px 16px 11px; }
+  .dialog-body { padding: 13px 16px 16px; }
+  .dialog-footer { padding: 11px 16px 13px; padding-bottom: calc(13px + env(safe-area-inset-bottom, 0px)); }
+  .dialog-title { font-size: 24px; }
+  .help-whatsapp { padding: 13px; }
+  .campaign-hero-actions .btn, .hero-actions .btn { font-size: 14px; }
+  .access-card { padding: 22px 16px 19px; }
+  .access-pitch h1 { font-size: clamp(48px, 14vw, 65px); }
+  .access-layout { gap: 28px; }
+}
+
+/* Teléfono en horizontal o pantallas bajas: el pie del diálogo usa dos columnas */
+@media (max-width: 900px) and (max-height: 560px) {
+  .dialog { max-height: 96vh; max-height: 96dvh; }
+  .dialog-panel { max-height: 96vh; max-height: 96dvh; }
+  .dialog-head { padding-top: 12px; padding-bottom: 8px; }
+  .dialog-title { font-size: 22px; }
+  .dialog-desc { margin-top: 3px; font-size: 12.5px; }
+  .dialog-footer { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; padding-top: 10px; padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
+  .dialog-footer .btn { min-height: 44px; }
+}

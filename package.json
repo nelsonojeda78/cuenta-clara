@@ -1,6 +1,6 @@
 {
   "name": "cuenta-clara",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "type": "module",
   "description": "Portal de transparencia para campañas de ayuda solidaria: donaciones, entregas, evidencias y prueba social.",

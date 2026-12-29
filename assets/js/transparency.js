@@ -149,11 +149,11 @@ function movementRow(movement, state) {
     : '<div class="ledger-item-detail" title="' + escapeHtml(summarizeItems(movement.items, 10)) + '">' + escapeHtml(summarizeItems(movement.items, 2)) + '</div>';
   return [
     '<tr>',
-    '  <td class="ledger-date">' + escapeHtml(formatDate(movement.date)) + '</td>',
-    '  <td><div class="ledger-movement"><span class="' + directionClasses.join(' ') + '" aria-hidden="true">' + icon(glyph) + '</span><div><strong>' + escapeHtml(movement.title) + '</strong><small>' + escapeHtml(movement.description) + '</small></div></div></td>',
-    '  <td><div class="ledger-campaign-cell">' + escapeHtml(campaign?.titulo || movement.campaignId) + '</div></td>',
-    '  <td>' + detail + '</td>',
-    '  <td><span class="status-badge status-verified">' + icon('check') + 'Verificado</span><button type="button" class="ledger-view-btn" data-movement-id="' + escapeHtml(movement.id) + '">Ver evidencia</button></td>',
+    '  <td class="ledger-date" data-label="Fecha">' + escapeHtml(formatDate(movement.date)) + '</td>',
+    '  <td data-label="Movimiento"><div class="ledger-movement"><span class="' + directionClasses.join(' ') + '" aria-hidden="true">' + icon(glyph) + '</span><div><strong>' + escapeHtml(movement.title) + '</strong><small>' + escapeHtml(movement.description) + '</small></div></div></td>',
+    '  <td data-label="Campaña"><div class="ledger-campaign-cell">' + escapeHtml(campaign?.titulo || movement.campaignId) + '</div></td>',
+    '  <td data-label="Monto / insumos">' + detail + '</td>',
+    '  <td data-label="Evidencia"><span class="status-badge status-verified">' + icon('check') + 'Verificado</span><button type="button" class="ledger-view-btn" data-movement-id="' + escapeHtml(movement.id) + '">Ver evidencia</button></td>',
     '</tr>'
   ].join('\n');
 }

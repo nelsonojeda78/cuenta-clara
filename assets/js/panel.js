@@ -54,7 +54,7 @@ function esc(value) { return escapeHtml(value); }
 function initShell() {
   if (!document.querySelector('.icon-sprite')) document.body.insertAdjacentHTML('afterbegin', iconSprite());
   if (!currentUser) return;
-  const modePill = CONFIG.demoMode ? 'v0.3 · autenticación local' : 'Lectura desde GitHub';
+  const modePill = CONFIG.demoMode ? 'v0.3.1 · autenticación local' : 'Lectura desde GitHub';
   const modeTitle = CONFIG.demoMode ? 'Datos y sesión locales' : 'Libro conectado';
   const modeText = CONFIG.demoMode
     ? 'Cuentas, contraseñas y cambios viven solo en este navegador. La cola offline se sincroniza localmente; en producción se conecta al backend.'
@@ -85,15 +85,15 @@ function initShell() {
     '    <header class="admin-topbar">',
     '      <button type="button" class="admin-menu-btn" data-action="toggle-menu" aria-controls="admin-sidebar" aria-expanded="false" aria-label="Abrir menú de navegación">' + icon('menu') + '</button>',
     '      <div class="admin-topbar-copy"><span class="admin-top-kicker" id="admin-top-kicker">Vista general</span><h1 id="admin-top-title">Resumen</h1></div>',
-    '      <div class="admin-topbar-right"><span class="admin-source-pill" id="admin-source-pill"><span class="live-dot" aria-hidden="true"></span>' + (CONFIG.demoMode ? 'v0.3 · sesión local' : 'GitHub · verificado') + '</span><a class="admin-topbar-link" href="transparencia.html" target="_blank" rel="noopener"><span>Ver libro público</span>' + icon('arrow-up-right') + '</a></div>',
+    '      <div class="admin-topbar-right"><span class="admin-source-pill" id="admin-source-pill"><span class="live-dot" aria-hidden="true"></span>' + (CONFIG.demoMode ? 'v0.3.1 · sesión local' : 'GitHub · verificado') + '</span><a class="admin-topbar-link" href="transparencia.html" target="_blank" rel="noopener" aria-label="Ver libro público"><span>Ver libro público</span>' + icon('arrow-up-right') + '</a></div>',
     '    </header>',
     '    <div class="sync-banner" id="sync-banner" role="status" aria-live="polite" hidden></div>',
     '    <main class="admin-content" id="admin-view" tabindex="-1"></main>',
     '  </div>',
     '</div>',
-    '<div class="admin-bottom-nav" aria-label="Navegación rápida">',
+    '<nav class="admin-bottom-nav" aria-label="Navegación rápida">',
     ROUTES.slice(0, 5).map((route) => '<a href="#' + route.id + '" data-bottom-nav="' + route.id + '">' + icon(route.icon) + '<span>' + route.label + '</span></a>').join(''),
-    '</div>'
+    '</nav>'
   ].join('\n');
 }
 
@@ -402,11 +402,11 @@ function donationsTableMarkup(currentState) {
         : '<span class="admin-cell-items" title="' + esc(summarizeItems(record.items, 10)) + '">' + esc(summarizeItems(record.items, 2)) + '</span>';
       return [
         '<tr>',
-        '  <td><div class="admin-person">' + avatar + '<div><strong>' + esc(donorDisplayName(record)) + '</strong><small>' + (anonymous ? 'Identidad reservada' : esc(record.method || 'Donación en especie')) + '</small></div></div></td>',
-        '  <td><span class="admin-campaign-cell">' + esc(campaignTitle(record.campaignId)) + '</span></td>',
-        '  <td class="admin-cell-date">' + esc(formatDate(record.date)) + '</td>',
-        '  <td>' + detail + '</td>',
-        '  <td>' + reviewBadge(record) + '</td>',
+        '  <td data-label="Donante"><div class="admin-person">' + avatar + '<div><strong>' + esc(donorDisplayName(record)) + '</strong><small>' + (anonymous ? 'Identidad reservada' : esc(record.method || 'Donación en especie')) + '</small></div></div></td>',
+        '  <td data-label="Campaña"><span class="admin-campaign-cell">' + esc(campaignTitle(record.campaignId)) + '</span></td>',
+        '  <td class="admin-cell-date" data-label="Fecha">' + esc(formatDate(record.date)) + '</td>',
+        '  <td data-label="Detalle">' + detail + '</td>',
+        '  <td data-label="Estado">' + reviewBadge(record) + '</td>',
         '  <td class="admin-cell-action"><button type="button" class="admin-row-link" data-action="review-record" data-collection="' + collection + '" data-record-id="' + esc(record.id) + '">' + recordActionLabel(record) + '</button></td>',
         '</tr>'
       ].join('\n');
@@ -498,12 +498,12 @@ function deliveriesTableMarkup(currentState) {
         : '<span class="admin-cell-items" title="' + esc(summarizeItems(record.items, 10)) + '">' + esc(summarizeItems(record.items, 2)) + '</span>';
       return [
         '<tr>',
-        '  <td class="admin-cell-date">' + esc(formatDate(record.date)) + '</td>',
-        '  <td><div class="admin-delivery-cell"><strong>' + esc(record.title) + '</strong><small>' + esc(type === 'money' ? record.description : (record.destination || 'Entrega de insumos')) + '</small></div></td>',
-        '  <td><span class="admin-campaign-cell">' + esc(campaignTitle(record.campaignId)) + '</span></td>',
-        '  <td>' + detail + '</td>',
-        '  <td><div class="admin-evidence-cell"><strong>' + esc(record.evidence?.ref || 'Evidencia') + '</strong><small>' + esc(record.evidence?.tipo || 'Respaldo declarado') + '</small></div></td>',
-        '  <td>' + reviewBadge(record) + '</td>',
+        '  <td class="admin-cell-date" data-label="Fecha">' + esc(formatDate(record.date)) + '</td>',
+        '  <td data-label="Entrega"><div class="admin-delivery-cell"><strong>' + esc(record.title) + '</strong><small>' + esc(type === 'money' ? record.description : (record.destination || 'Entrega de insumos')) + '</small></div></td>',
+        '  <td data-label="Campaña"><span class="admin-campaign-cell">' + esc(campaignTitle(record.campaignId)) + '</span></td>',
+        '  <td data-label="Monto / insumos">' + detail + '</td>',
+        '  <td data-label="Evidencia"><div class="admin-evidence-cell"><strong>' + esc(record.evidence?.ref || 'Evidencia') + '</strong><small>' + esc(record.evidence?.tipo || 'Respaldo declarado') + '</small></div></td>',
+        '  <td data-label="Estado">' + reviewBadge(record) + '</td>',
         '  <td class="admin-cell-action"><button type="button" class="admin-row-link" data-action="review-record" data-collection="' + collection + '" data-record-id="' + esc(record.id) + '">' + recordActionLabel(record) + '</button></td>',
         '</tr>'
       ].join('\n');
@@ -1432,10 +1432,10 @@ function renderTeamView(currentState) {
     const isMe = user.id === currentUser.id;
     return [
       '<tr>',
-      '  <td><div class="admin-person"><span class="avatar tone-' + toneFor(user.name) + '" aria-hidden="true">' + esc(initialsFor(user.name)) + '</span><div><strong>' + esc(user.name) + (isMe ? ' <span class="admin-you">Tú</span>' : '') + '</strong><small>' + esc(user.email) + '</small></div></div></td>',
-      '  <td>' + roleBadge(user.role) + '</td>',
-      '  <td><span class="admin-scope-cell">' + esc(scopeLabelForUser(user, organizations)) + '</span></td>',
-      '  <td>' + (user.active ? '<span class="status-badge status-verified">' + icon('check') + 'Activa</span>' : '<span class="status-badge status-neutral">' + icon('clock') + 'Desactivada</span>') + '</td>',
+      '  <td data-label="Persona"><div class="admin-person"><span class="avatar tone-' + toneFor(user.name) + '" aria-hidden="true">' + esc(initialsFor(user.name)) + '</span><div><strong>' + esc(user.name) + (isMe ? ' <span class="admin-you">Tú</span>' : '') + '</strong><small>' + esc(user.email) + '</small></div></div></td>',
+      '  <td data-label="Rol">' + roleBadge(user.role) + '</td>',
+      '  <td data-label="Ámbito"><span class="admin-scope-cell">' + esc(scopeLabelForUser(user, organizations)) + '</span></td>',
+      '  <td data-label="Estado">' + (user.active ? '<span class="status-badge status-verified">' + icon('check') + 'Activa</span>' : '<span class="status-badge status-neutral">' + icon('clock') + 'Desactivada</span>') + '</td>',
       '  <td class="admin-cell-action"><button type="button" class="admin-row-link" data-action="edit-user" data-user-id="' + esc(user.id) + '">Editar</button></td>',
       '</tr>'
     ].join('\n');
@@ -1612,7 +1612,7 @@ function openCampaignForm(campaignId = null) {
   const canConfigureWhatsapp = canModerateCampaign(currentUser, existing || { organizacionId: value.organizacionId });
   const orgOptions = organizations.map((org) => '<option value="' + esc(org.id) + '"' + (value.organizacionId === org.id ? ' selected' : '') + '>' + esc(org.nombre) + '</option>').join('');
   const themeOptions = [['agua', 'Agua · celeste'], ['hoja', 'Hoja · verde'], ['hogar', 'Hogar · coral'], ['salud', 'Salud · lavanda']].map(([key, label]) => '<option value="' + key + '"' + (value.tema === key ? ' selected' : '') + '>' + label + '</option>').join('');
-  const stateOptions = [['borrador', 'Borrador — privado, no visible en el portal'], ['activa', 'Activa — visible y permite nuevos registros'], ['pausada', 'Pausada — visible, sin registros nuevos'], ['finalizada', 'Finalizada — visible como histórica']].map(([key, label]) => '<option value="' + key + '"' + (value.estado === key ? ' selected' : '') + '>' + label + '</option>').join('');
+  const stateOptions = [['borrador', 'Borrador — privado'], ['activa', 'Activa — visible y recibe registros'], ['pausada', 'Pausada — visible, sin registros'], ['finalizada', 'Finalizada — histórica']].map(([key, label]) => '<option value="' + key + '"' + (value.estado === key ? ' selected' : '') + '>' + label + '</option>').join('');
   const recordCount = existing ? RECORD_COLLECTIONS.reduce((sum, collection) => sum + state[collection].filter((record) => record.campaignId === existing.id).length, 0) : 0;
   const content = [
     '<form id="campaign-form" class="admin-form" novalidate>',

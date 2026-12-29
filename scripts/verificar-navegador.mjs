@@ -88,6 +88,64 @@ async function assertAxe(page, label) {
   const violations = await page.evaluate(async () => (await axe.run(document, { resultTypes: ['violations'] })).violations.map((violation) => ({ id: violation.id, impact: violation.impact, nodes: violation.nodes.length, targets: violation.nodes.slice(0, 3).map((node) => node.target.join(' ')) })));
   assert.equal(violations.length, 0, label + ': ' + JSON.stringify(violations));
 }
+async function assertMobileFit(page, label, expectedWidth = 390) {
+  const metrics = await page.evaluate(() => ({
+    innerWidth: window.innerWidth,
+    clientWidth: document.documentElement.clientWidth,
+    scrollWidth: document.documentElement.scrollWidth,
+    bodyScrollWidth: document.body.scrollWidth,
+    visualScale: window.visualViewport ? window.visualViewport.scale : 1
+  }));
+  assert.equal(metrics.innerWidth, expectedWidth, label + ': el viewport móvil no debe expandirse (shrink-to-fit).');
+  assert.equal(metrics.clientWidth, expectedWidth, label + ': el ancho de layout debe coincidir con el del teléfono.');
+  assert.equal(metrics.scrollWidth, metrics.clientWidth, label + ': sin desbordamiento horizontal del documento.');
+  assert.equal(metrics.bodyScrollWidth, metrics.clientWidth, label + ': el cuerpo no debe superar el viewport.');
+  assert.ok(metrics.visualScale <= 1.0001, label + ': sin zoom automático.');
+}
+async function assertMobileSheet(page, label) {
+  const sheet = await page.evaluate(() => {
+    const dialog = document.querySelector('dialog[open]');
+    if (!dialog) return null;
+    const rect = dialog.getBoundingClientRect();
+    const pick = (selector) => {
+      const element = dialog.querySelector(selector);
+      if (!element) return null;
+      const box = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      return { top: box.top, bottom: box.bottom, height: box.height, overflowY: style.overflowY, scrollHeight: element.scrollHeight, clientHeight: element.clientHeight };
+    };
+    const style = getComputedStyle(dialog);
+    return { x: rect.x, y: rect.y, width: rect.width, bottom: rect.bottom, viewportWidth: window.innerWidth, viewportHeight: window.innerHeight, radiusBottom: style.borderBottomLeftRadius, head: pick('.dialog-head'), body: pick('.dialog-body'), footer: pick('.dialog-footer') };
+  });
+  assert.ok(sheet, label + ': debe haber un diálogo abierto.');
+  assert.ok(sheet.x >= -0.5 && sheet.x + sheet.width <= sheet.viewportWidth + 0.5, label + ': el diálogo debe caber a lo ancho.');
+  assert.ok(sheet.y >= -0.5 && sheet.bottom <= sheet.viewportHeight + 0.5, label + ': el diálogo debe caber a lo alto.');
+  assert.ok(sheet.head && sheet.head.top >= -0.5 && sheet.head.bottom <= sheet.viewportHeight + 0.5, label + ': la cabecera debe quedar dentro del viewport.');
+  assert.ok(sheet.footer && sheet.footer.top >= -0.5 && sheet.footer.bottom <= sheet.viewportHeight + 0.5, label + ': las acciones deben quedar dentro del viewport.');
+  assert.ok(sheet.body && sheet.body.height > 0, label + ': el cuerpo del diálogo debe tener altura visible.');
+  if (sheet.body.scrollHeight > sheet.body.clientHeight + 1) {
+    assert.ok(['auto', 'scroll'].includes(sheet.body.overflowY), label + ': el cuerpo largo debe desplazarse dentro de la hoja.');
+  }
+  return sheet;
+}
+async function assertCardTable(page, selector, label) {
+  const info = await page.evaluate((query) => {
+    const table = document.querySelector(query);
+    if (!table) return null;
+    const cell = table.querySelector('tbody td[data-label]');
+    if (!cell) return null;
+    const style = getComputedStyle(table);
+    const before = getComputedStyle(cell, '::before');
+    return { display: style.display, minWidth: style.minWidth, label: cell.dataset.label, beforeContent: before.content, beforeDisplay: before.display, scrollWidth: table.scrollWidth, clientWidth: table.clientWidth };
+  }, selector);
+  assert.ok(info, label + ': debe existir una tabla con celdas etiquetadas.');
+  assert.equal(info.display, 'block', label + ': la tabla debe mostrarse como tarjetas apiladas.');
+  assert.equal(info.minWidth, '0px', label + ': la tabla no debe imponer un ancho mínimo.');
+  assert.ok(info.label && info.beforeContent.includes(info.label), label + ': cada tarjeta debe mostrar la etiqueta de su columna.');
+  assert.equal(info.beforeDisplay, 'block', label + ': la etiqueta de columna debe ser visible.');
+  assert.ok(info.scrollWidth <= info.clientWidth + 2, label + ': la tabla no debe desbordar su contenedor.');
+  return info;
+}
 
 try {
   browser = await chromium.launch({ executablePath: findBrowser(), headless: true, args: ['--disable-gpu', '--hide-scrollbars', '--disable-dev-shm-usage'] });
@@ -598,29 +656,151 @@ try {
   assert.equal(await panel.evaluate(() => JSON.parse(localStorage.getItem('cuenta-clara:demo:v3')).campaigns.length), 4);
   assert.equal(await panel.evaluate(() => JSON.parse(localStorage.getItem('cuenta-clara:outbox:v1') || '[]').length), 0);
 
-  console.log('12. Móvil: sin desbordamiento, login, panel y menú');
-  const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'es-EC', isMobile: true, hasTouch: true });
+  console.log('12. Móvil: tipografía, tarjetas, diálogos hoja inferior, axe y sin desbordamiento');
+  const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'es-EC', isMobile: true, hasTouch: true });
   const mobilePage = await mobile.newPage(); watch(mobilePage, 'móvil');
-  await mobilePage.goto(base + '/campana.html?id=manabi-agua', { waitUntil: 'networkidle' });
-  await mobilePage.locator('[data-whatsapp-channel]').waitFor();
-  assert.ok(await mobilePage.locator('a[href^="https://wa.me/"]').count() >= 1);
-  assert.equal(await mobilePage.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 0);
+
   await mobilePage.goto(base + '/index.html', { waitUntil: 'networkidle' });
+  await mobilePage.locator('.campaign-card').first().waitFor();
+  await assertMobileFit(mobilePage, 'inicio');
+  assert.ok(parseFloat(await mobilePage.evaluate(() => getComputedStyle(document.body).fontSize)) >= 16, 'La tipografía base móvil debe ser de al menos 16px.');
+  await assertAxe(mobilePage, 'móvil inicio');
   await mobilePage.locator('.menu-toggle').click();
   assert.equal(await mobilePage.locator('.menu-toggle').getAttribute('aria-expanded'), 'true');
   await mobilePage.keyboard.press('Escape');
+  assert.equal(await mobilePage.locator('.menu-toggle').getAttribute('aria-expanded'), 'false');
+
+  await mobilePage.goto(base + '/acceso.html', { waitUntil: 'networkidle' });
+  await mobilePage.locator('#login-email').waitFor();
+  await assertMobileFit(mobilePage, 'acceso');
+  assert.equal(await mobilePage.evaluate(() => getComputedStyle(document.querySelector('#login-email')).fontSize), '16px', 'Los campos deben usar 16px para evitar el zoom automático de iOS.');
+  await assertAxe(mobilePage, 'móvil acceso');
+
+  await mobilePage.goto(base + '/campana.html?id=manabi-agua', { waitUntil: 'networkidle' });
+  await mobilePage.locator('[data-whatsapp-channel]').waitFor();
+  assert.ok(await mobilePage.locator('a[href^="https://wa.me/"]').count() >= 1);
+  await assertMobileFit(mobilePage, 'campaña');
+  assert.notEqual(await mobilePage.evaluate(() => getComputedStyle(document.querySelector('.movement-meta')).whiteSpace), 'nowrap', 'Los metadatos de movimientos deben poder envolver en móvil.');
+  await assertAxe(mobilePage, 'móvil campaña');
+
+  await mobilePage.goto(base + '/transparencia.html', { waitUntil: 'networkidle' });
+  await mobilePage.locator('.ledger-table tbody tr').first().waitFor();
+  await assertMobileFit(mobilePage, 'transparencia');
+  await assertCardTable(mobilePage, '.ledger-table', 'libro público');
+  await assertAxe(mobilePage, 'móvil transparencia');
+
   await mobilePage.goto(base + '/panel.html#resumen', { waitUntil: 'networkidle' });
   await mobilePage.locator('.demo-account').first().waitFor({ timeout: 10000 });
-  assert.equal(await mobilePage.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 0);
+  await assertMobileFit(mobilePage, 'acceso al panel');
   await loginDemo(mobilePage, 0);
+  await assertMobileFit(mobilePage, 'panel resumen');
+  assert.equal(await mobilePage.locator('.admin-bottom-nav').evaluate((element) => element.tagName), 'NAV', 'La navegación inferior debe ser un landmark <nav>.');
   await mobilePage.locator('.admin-menu-btn').click();
   assert.match(await mobilePage.locator('#admin-sidebar').getAttribute('class'), /is-open/);
+  await assertAxe(mobilePage, 'móvil panel con menú abierto');
   await mobilePage.locator('[data-action="close-menu"]').click();
-  assert.equal(await mobilePage.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 0);
+  await mobilePage.waitForTimeout(300);
+  await assertMobileFit(mobilePage, 'panel con menú cerrado');
+  await assertAxe(mobilePage, 'móvil panel resumen');
+
+  for (const [hash, selector, label] of [
+    ['donaciones', '.admin-table tbody tr', 'panel donaciones'],
+    ['entregas', '.admin-table-deliveries tbody tr', 'panel entregas'],
+    ['campanas', '.admin-campaign-card', 'panel campañas'],
+    ['inventario', '.admin-inventory-row', 'panel inventario'],
+    ['equipo', '.admin-team-table tbody tr', 'panel equipo'],
+    ['ajustes', '#settings-sync-card', 'panel ajustes']
+  ]) {
+    await gotoHash(mobilePage, hash, selector);
+    await mobilePage.waitForTimeout(350);
+    await assertMobileFit(mobilePage, label);
+    await assertAxe(mobilePage, 'móvil ' + label);
+  }
+
+  await gotoHash(mobilePage, 'donaciones', '.admin-table tbody tr');
+  await mobilePage.waitForTimeout(300);
+  await assertCardTable(mobilePage, '.admin-table', 'tabla de donaciones');
+  await gotoHash(mobilePage, 'entregas', '.admin-table-deliveries tbody tr');
+  await mobilePage.waitForTimeout(300);
+  await assertCardTable(mobilePage, '.admin-table-deliveries', 'tabla de entregas');
+  await gotoHash(mobilePage, 'equipo', '.admin-team-table tbody tr');
+  await mobilePage.waitForTimeout(300);
+  await assertCardTable(mobilePage, '.admin-team-table', 'tabla de equipo');
+
+  // Formulario de donación: hoja inferior con cabecera y acciones fijas.
+  await gotoHash(mobilePage, 'donaciones', '[data-action="new-donation"]');
+  await mobilePage.waitForTimeout(300);
+  await mobilePage.locator('[data-action="new-donation"]').first().click();
+  await mobilePage.locator('dialog[open]').waitFor();
+  await mobilePage.waitForTimeout(350);
+  await assertMobileFit(mobilePage, 'panel con diálogo de donación');
+  const donationSheet = await assertMobileSheet(mobilePage, 'formulario de donación');
+  assert.equal(donationSheet.radiusBottom, '0px', 'En móvil el diálogo debe anclarse al borde inferior.');
+  assert.ok(donationSheet.body.scrollHeight > donationSheet.body.clientHeight + 1, 'El formulario largo debe desplazarse dentro de la hoja.');
+  assert.equal(await mobilePage.evaluate(() => getComputedStyle(document.querySelector('dialog[open] .dialog-body')).overflowY), 'auto');
+  await assertAxe(mobilePage, 'móvil diálogo de donación');
+  await mobilePage.keyboard.press('Escape');
+  await mobilePage.locator('dialog[open]').waitFor({ state: 'detached' });
+
+  // Detalle de un registro: el cuerpo desplazable debe ser enfocable.
+  await gotoHash(mobilePage, 'donaciones', '.admin-table tbody tr');
+  await mobilePage.waitForTimeout(300);
+  await mobilePage.locator('.admin-table tbody tr').first().locator('[data-action="review-record"]').click();
+  await mobilePage.locator('dialog[open]').waitFor();
+  await mobilePage.waitForTimeout(350);
+  await assertMobileSheet(mobilePage, 'detalle de registro');
+  assert.equal(await mobilePage.evaluate(() => document.querySelector('dialog[open] .dialog-body').tabIndex), 0, 'El cuerpo desplazable del detalle debe poder recibir foco.');
+  await assertAxe(mobilePage, 'móvil detalle de registro');
+  await mobilePage.keyboard.press('Escape');
+  await mobilePage.locator('dialog[open]').waitFor({ state: 'detached' });
+
+  // Formulario de campaña: el selector de estado no debe desbordar la hoja.
+  await gotoHash(mobilePage, 'campanas', '.admin-campaign-card');
+  await mobilePage.waitForTimeout(300);
+  await mobilePage.locator('[data-action="edit-campaign"]').first().click();
+  await mobilePage.locator('dialog[open]').waitFor();
+  await mobilePage.waitForTimeout(350);
+  await assertMobileSheet(mobilePage, 'formulario de campaña');
+  const stateSelect = await mobilePage.evaluate(() => {
+    const select = document.querySelector('dialog[open] select[name="estado"]');
+    if (!select) return null;
+    const box = select.getBoundingClientRect();
+    return { left: box.left, right: box.right, viewportWidth: window.innerWidth, option: select.options[select.selectedIndex]?.textContent || '' };
+  });
+  assert.ok(stateSelect && stateSelect.left >= 0 && stateSelect.right <= stateSelect.viewportWidth + 0.5, 'El selector de estado no debe salirse de la hoja.');
+  await assertAxe(mobilePage, 'móvil formulario de campaña');
+  await mobilePage.keyboard.press('Escape');
+  await mobilePage.locator('dialog[open]').waitFor({ state: 'detached' });
+
+  // Formulario de usuario.
+  await gotoHash(mobilePage, 'equipo', '.admin-team-table tbody tr');
+  await mobilePage.waitForTimeout(300);
+  await mobilePage.locator('[data-action="edit-user"]').first().click();
+  await mobilePage.locator('dialog[open]').waitFor();
+  await mobilePage.waitForTimeout(350);
+  await assertMobileSheet(mobilePage, 'formulario de usuario');
+  await assertAxe(mobilePage, 'móvil formulario de usuario');
+  await mobilePage.keyboard.press('Escape');
+  await mobilePage.locator('dialog[open]').waitFor({ state: 'detached' });
+
+  // Teléfono en horizontal: la hoja sigue cabiendo y el formulario se desplaza.
+  await mobilePage.setViewportSize({ width: 844, height: 390 });
+  await mobilePage.goto(base + '/panel.html#donaciones', { waitUntil: 'networkidle' });
+  await mobilePage.locator('.admin-table tbody tr').first().waitFor();
+  await mobilePage.waitForTimeout(400);
+  await assertMobileFit(mobilePage, 'panel en horizontal', 844);
+  await mobilePage.locator('[data-action="new-donation"]').first().click();
+  await mobilePage.locator('dialog[open]').waitFor();
+  await mobilePage.waitForTimeout(350);
+  await assertMobileFit(mobilePage, 'diálogo en horizontal', 844);
+  const landscapeSheet = await assertMobileSheet(mobilePage, 'formulario de donación en horizontal');
+  assert.ok(landscapeSheet.body.scrollHeight > landscapeSheet.body.clientHeight + 1, 'En horizontal el formulario también debe desplazarse dentro de la hoja.');
+  await mobilePage.keyboard.press('Escape');
+  await mobilePage.locator('dialog[open]').waitFor({ state: 'detached' });
   await mobile.close();
 
   assert.deepEqual(pageErrors, [], 'Errores de página/consola durante la prueba');
-  console.log('E2E OK · 12 grupos de comprobaciones superados (incluye 11 vistas sin violaciones de axe-core).');
+  console.log('E2E OK · 12 grupos de comprobaciones superados (incluye 11 vistas de escritorio y 16 estados móviles sin violaciones de axe-core).');
 } finally {
   if (browser) await browser.close();
   await new Promise((resolve) => server.close(resolve));

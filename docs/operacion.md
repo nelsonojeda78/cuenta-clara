@@ -1,6 +1,6 @@
-# Operación, accesos, WhatsApp y trabajo offline · v0.3
+# Operación, accesos, WhatsApp y trabajo offline · v0.3.1
 
-Esta guía describe cómo se usa y mantiene Cuenta Clara v0.3. La versión publicada funciona en **modo local de demostración**: los datos, las cuentas, las sesiones y la cola offline viven en el navegador. Para operar con personas reales hace falta conectar un backend de identidad y datos (ver la sección 10 y la [guía de producción](produccion-cloudflare.md)).
+Esta guía describe cómo se usa y mantiene Cuenta Clara v0.3.1. La versión publicada funciona en **modo local de demostración**: los datos, las cuentas, las sesiones y la cola offline viven en el navegador. Para operar con personas reales hace falta conectar un backend de identidad y datos (ver la sección 10 y la [guía de producción](produccion-cloudflare.md)).
 
 ## 1. Publicación del sitio
 
@@ -10,6 +10,8 @@ Esta guía describe cómo se usa y mantiene Cuenta Clara v0.3. La versión publi
 - URL pública: [https://nelsonojeda78.github.io/cuenta-clara/](https://nelsonojeda78.github.io/cuenta-clara/).
 - No hay compilación. Si una página se ve vieja tras el deploy, comprueba que el workflow esté verde y recarga sin caché.
 - La PWA se sirve desde la raíz. Si cambias assets, sube `VERSION` en `sw.js` y `SW_CACHE_VERSION` en `assets/js/offline.js`; si no, los navegadores que ya instalaron la app pueden seguir usando la versión anterior hasta que el service worker se actualice.
+- **Capa móvil:** `assets/css/mobile.css` se carga en las cinco páginas después de las hojas base y solo actúa por debajo de 900px. Si añades una columna a las tablas del panel o del libro, añade también su `data-label` a cada celda; sin él la tarjeta móvil no muestra la etiqueta. Para comprobar cambios en teléfono, usa 390×844 y revisa también el panel y un diálogo abierto (ver la E2E).
+- **Subdominio `cuentaclara.trazagrowth.com`:** pendiente de asistencia. Al 29 de diciembre de 2026 no existe registro DNS para el subdominio y este entorno no tiene credenciales de Cloudflare. La demo publicada sigue en GitHub Pages. Para habilitarlo, crea en Cloudflare DNS un `CNAME` con nombre `cuentaclara` y destino `nelsonojeda78.github.io` en **DNS only**; después configura el dominio personalizado en GitHub Pages y espera el certificado antes de activar **Enforce HTTPS** (o monta Cloudflare Pages + Supabase siguiendo la guía). No cambies los nameservers ni los registros del dominio raíz o del correo.
 - El service worker requiere HTTPS o `localhost`. En GitHub Pages el sitio ya es HTTPS. En local, usa `http://127.0.0.1:8765`.
 - Si cambia el repo, actualiza `assets/js/config.js` y las URLs de documentación.
 
@@ -213,6 +215,8 @@ La **[guía de producción con Cloudflare y Supabase](produccion-cloudflare.md)*
 | No se puede publicar una campaña | ¿Tu rol tiene ámbito sobre esa organización? ¿El formulario tiene título, provincia, zona, categoría, resumen y meta? |
 | Error de stock o saldo | La entrega supera el inventario verificado o el saldo recaudado. Corrige cantidad/monto o revisa primero los ingresos. |
 | El sitio muestra datos viejos | ¿El workflow de Pages terminó en verde? ¿Ocultas una campaña en borrador? Recarga sin caché. |
+| En el teléfono la interfaz se ve pequeña o los diálogos se salen | Comprueba que el service worker sirva `cuenta-clara-v0.3.1` (Ajustes → Trabajo sin conexión). Si el navegador conserva la v0.3.0, cierra todas las pestañas y vuelve a abrir, o limpia la caché del sitio. Con la versión nueva, el ancho de layout debe ser igual al de la pantalla. |
+| Las tablas del panel se ven como tarjetas apiladas | Es el comportamiento esperado en pantallas de hasta 900px desde la v0.3.1: cada tarjeta muestra la etiqueta de su columna. En escritorio siguen siendo tablas. |
 | No aparece el botón de WhatsApp | ¿La campaña está activa? ¿El número tiene 8–15 dígitos con código de país y el contacto al menos 2 caracteres? ¿Quién guardó tiene rol de administración o moderación del ámbito? |
 | Cambié el WhatsApp y no se ve | Comprueba que la campaña siga activa y recarga la página pública; el navegador puede conservar una pestaña anterior. Si es un editor/a, el cambio no se guarda por diseño. |
 | No se descarga el acta | ¿La casilla “Descargar acta PDF al guardar” estaba marcada? ¿Es una donación y no una entrega? Revisa que el navegador no esté bloqueando descargas; puedes reintentar desde **Ver → Descargar acta PDF**. |

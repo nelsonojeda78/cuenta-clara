@@ -136,6 +136,10 @@ export function openDialog({ title = '', content = '', size = 'md', footer = '',
   }, { once: true });
   if (typeof dialog.showModal === 'function') dialog.showModal();
   else dialog.setAttribute('open', '');
+  // En móvil el cuerpo del diálogo es la única zona desplazable de la hoja.
+  // Si su contenido no cabe, debe poder recibir foco por teclado (WCAG 2.1.1).
+  const dialogBody = dialog.querySelector('.dialog-body');
+  if (dialogBody && dialogBody.scrollHeight > dialogBody.clientHeight + 1) dialogBody.tabIndex = 0;
   if (typeof onReady === 'function') onReady(dialog, close);
   window.setTimeout(() => dialog.querySelector('[data-autofocus]')?.focus(), 30);
   return { dialog, close };

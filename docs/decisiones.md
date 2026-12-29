@@ -184,3 +184,13 @@ Registro breve de las decisiones que dan forma a Cuenta Clara. Formato inspirado
 **Decisión:** documentar y recomendar Cloudflare Pages para el frontend de producción, Supabase Pro (Auth, Postgres + RLS, Storage privado, Realtime y RPC) en `sa-east-1`, Workers Paid solo si se requiere API propia, R2 para respaldo/evidencia opcional y Resend para correo de Auth. Mantener GitHub Pages como demo. Incluir la ruta alternativa con GitHub Pages + DNS de Cloudflare y la guía completa de costos, seguridad, LOPDP, usabilidad y go/no-go.
 
 **Consecuencias:** la demo actual no se rompe y se separa del sitio con datos reales. La estimación es de ~$30–35/mes más consumo y costos únicos de revisión legal y de seguridad no incluidos; los precios son de lista al 28 de diciembre de 2026 y deben confirmarse. La implementación exige trabajo de backend y no se completa con cambios de frontend.
+
+## D-020 · Capa móvil separada: tipografía legible, tablas como tarjetas y diálogos en hoja inferior
+
+**Estado:** aceptada en v0.3.1; pendiente de evaluar su integración en las hojas base cuando el resto de estilos se revise.
+
+**Contexto:** el diseño de la v0.3 estaba pensado para escritorio: etiquetas de 8–11px, controles por debajo de 44px y tablas con anchos mínimos de 760–1040px. En un teléfono de 390px, las tablas expandían el viewport (Chrome móvil reducía toda la página con *shrink-to-fit*) y los diálogos, con ancho de escritorio, quedaban más anchos que la pantalla. Subir tamaños dentro de `styles.css` y `admin.css` habría cambiado también el escritorio y habría hecho la revisión más difícil.
+
+**Decisión:** añadir `assets/css/mobile.css`, cargada al final en las cinco páginas y contenida en `@media (max-width: 900px)` (más ajustes para ≤480px y para pantallas bajas). Allí se sube la base a 16px, se fijan campos de 16px y objetivos táctiles de 44–48px, se convierten las tablas en tarjetas con `data-label` en cada celda, y los diálogos pasan a hoja inferior con cabecera y pie fijos y cuerpo con desplazamiento interno. `ui.js` marca el cuerpo del diálogo como enfocable cuando su contenido no cabe; la navegación inferior del panel es un `<nav>` y el enlace del libro conserva nombre accesible con `aria-label`. El escritorio no se modifica.
+
+**Consecuencias:** la capa móvil debe mantenerse en sintonía con las tablas: toda columna nueva necesita `data-label` y la tabla debe seguir siendo un `<table>` con `thead`. Se añade una hoja y una prueba E2E más extensa (16 estados móviles con axe-core). El service worker sube a `cuenta-clara-v0.3.1` y precachea `mobile.css`. Si en el futuro se rediseñan las hojas base, conviene integrar estos criterios y retirar la capa separada.

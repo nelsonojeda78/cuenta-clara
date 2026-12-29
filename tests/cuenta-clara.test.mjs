@@ -670,7 +670,7 @@ test('PWA v0.3: manifiesto, iconos y precaché coherentes con los archivos publi
     assert.ok(info.size > 500, 'El icono ' + icon.src + ' debe existir.');
   }
   const sw = await fs.readFile(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes("const VERSION = 'cuenta-clara-v0.3.0'"));
+  assert.ok(sw.includes("const VERSION = 'cuenta-clara-v0.3.1'"));
   assert.ok(sw.includes('assets/vendor/jspdf.umd.min.js'));
   assert.ok(sw.includes('assets/js/acta.js'));
   assert.ok(sw.includes('assets/js/offline.js'));
@@ -686,7 +686,7 @@ test('PWA v0.3: manifiesto, iconos y precaché coherentes con los archivos publi
     const info = await fs.stat(path.join(root, entry));
     assert.ok(info.size > 0, 'El recurso precacheado ' + entry + ' debe existir.');
   }
-  for (const asset of ['styles.css', 'admin.css', 'access.css']) assert.ok(precache.includes('assets/css/' + asset));
+  for (const asset of ['styles.css', 'admin.css', 'access.css', 'mobile.css']) assert.ok(precache.includes('assets/css/' + asset));
   for (const script of ['access', 'acta', 'auth', 'campaign', 'config', 'data', 'github', 'home', 'layout', 'offline', 'panel', 'seed', 'store', 'transparency', 'ui', 'whatsapp']) {
     assert.ok(precache.includes('assets/js/' + script + '.js'), 'Falta ' + script + '.js en el precaché.');
   }
@@ -695,8 +695,9 @@ test('PWA v0.3: manifiesto, iconos y precaché coherentes con los archivos publi
     const html = await fs.readFile(path.join(root, page), 'utf8');
     assert.ok(html.includes('rel="manifest"') && html.includes('manifest.webmanifest'));
     assert.ok(html.includes('apple-touch-icon'));
+    assert.ok(html.includes('assets/css/mobile.css'), 'Debe cargar la capa móvil.');
   }
-  assert.match(await fs.readFile(path.join(root, 'assets/js/offline.js'), 'utf8'), /export const SW_CACHE_VERSION = 'cuenta-clara-v0\.3\.0'/);
+  assert.match(await fs.readFile(path.join(root, 'assets/js/offline.js'), 'utf8'), /export const SW_CACHE_VERSION = 'cuenta-clara-v0\.3\.1'/);
   assert.match(await fs.readFile(path.join(root, 'assets/js/layout.js'), 'utf8'), /initOffline\(\)/);
   assert.match(await fs.readFile(path.join(root, 'assets/js/panel.js'), 'utf8'), /initOffline\(\)/);
 });

@@ -1,8 +1,8 @@
 # Arquitectura de Cuenta Clara
 
-## 1. Resumen ejecutivo · v0.3
+## 1. Resumen ejecutivo · v0.3.1
 
-Cuenta Clara es una aplicación **estática, sin servidor propio**, publicada en GitHub Pages. La v0.3 parte de la capa de **autenticación local, roles, alcance por organización, gestión de campañas y moderación con auditoría** de la v0.2 y añade **contacto por WhatsApp por campaña, actas PDF con insignias, PWA y una cola offline con sincronización automática**. El antiguo libro de lectura GitHub se mantiene como modo heredado.
+Cuenta Clara es una aplicación **estática, sin servidor propio**, publicada en GitHub Pages. La v0.3 parte de la capa de **autenticación local, roles, alcance por organización, gestión de campañas y moderación con auditoría** de la v0.2 y añade **contacto por WhatsApp por campaña, actas PDF con insignias, PWA y una cola offline con sincronización automática**. El antiguo libro de lectura GitHub se mantiene como modo heredado. La v0.3.1 no cambia el modelo de datos ni el backend: añade la **capa móvil** (`assets/css/mobile.css`) que hace legible y operable la misma aplicación en teléfono.
 
 | Modo | Fuente de verdad | Escritura | Sincronización | Uso previsto |
 | --- | --- | --- | --- | --- |
@@ -73,8 +73,9 @@ flowchart LR
 | `assets/js/github.js` | Esquema `cuenta-clara/v1`, validador, parser de issues y cliente GitHub con ETag/caché. |
 | `assets/js/panel.js` | Shell autenticado, rutas, vistas, formularios, moderación y gestión. |
 | `assets/js/ui.js` · `layout.js` | Iconos, diálogos, toasts, cabecera, pie y aviso de demo. |
+| `assets/css/mobile.css` | Capa móvil v0.3.1: tipografía y controles táctiles, tablas como tarjetas y diálogos en hoja inferior, solo por debajo de 900px. |
 | `scripts/validar-registro.mjs` | Validación automática de issues (modo GitHub legado). |
-| `scripts/verificar-navegador.mjs` | E2E v0.3 con Playwright + axe-core; incluye WhatsApp, acta y offline. |
+| `scripts/verificar-navegador.mjs` | E2E v0.3.1 con Playwright + axe-core; incluye WhatsApp, acta, offline y 16 estados móviles. |
 
 ## 4. Autenticación y autorización (v0.2, vigente en v0.3)
 
@@ -171,16 +172,25 @@ Controles de integridad al verificar o crear:
 ### 4.7 PWA, service worker y cola offline
 
 - **Registro:** `initOffline()` se llama en el portal, el acceso y el panel. Registra `sw.js` con ámbito relativo a la raíz, escucha `online`/`offline` y se puede invocar de forma idempotente. Requiere `localhost` o HTTPS.
-- **Service worker:** precachea HTML, CSS, JS, iconos, manifiesto y jsPDF bajo `cuenta-clara-v0.3.0` con `cache.addAll` atómico; si falta un recurso, la instalación falla y se conserva la versión anterior. Intercepta solo navegaciones de `APP_PAGES` (network-first con respaldo en caché ignorando query) y assets con extensión permitida (cache-first). Excluye otros orígenes, métodos distintos de GET, cabecera `Authorization`, JSON y rutas `/api/`, `/functions/`, `/auth/`, `/rest/`, `/storage/` y `/realtime/`. Al activarse borra cachés anteriores. En producción **no** debe cachear respuestas de Supabase, sesiones ni evidencias.
+- **Service worker:** precachea HTML, CSS (incluida `mobile.css`), JS, iconos, manifiesto y jsPDF bajo `cuenta-clara-v0.3.1` con `cache.addAll` atómico; si falta un recurso, la instalación falla y se conserva la versión anterior. Intercepta solo navegaciones de `APP_PAGES` (network-first con respaldo en caché ignorando query) y assets con extensión permitida (cache-first). Excluye otros orígenes, métodos distintos de GET, cabecera `Authorization`, JSON y rutas `/api/`, `/functions/`, `/auth/`, `/rest/`, `/storage/` y `/realtime/`. Al activarse borra cachés anteriores. En producción **no** debe cachear respuestas de Supabase, sesiones ni evidencias.
 - **Outbox:** `localStorage['cuenta-clara:outbox:v1']` contiene operaciones FIFO con `id`, `type`, `collection`, `recordId`, `actorId`, `payload`, `createdAt`, `attempts` y `status`. Se encola cada alta/edición de donación o entrega; en donaciones anónimas el payload encolado elimina `donor` y `message`. Si hay red, `flushOutbox()` se ejecuta de inmediato; si no, espera al evento `online` o al siguiente arranque. Si una operación falla, se marca `error`, se conserva y se detiene el lote; al reintentar se incrementa `attempts`. Con red y la pestaña abierta, un fallo programa un reintento con espera creciente (5 s, 10 s… hasta 60 s); al volver la señal o recargar se intenta de nuevo.
 - **Adaptador:** en demo, `localDemoAdapter` confirma contra el mismo navegador. `setSyncAdapter(fn)` permite inyectar el envío real a Supabase con el `id` de la operación como clave de idempotencia. `clearOutbox()` se llama al restablecer la demo o importar un respaldo.
 - **Interfaz:** banner del panel (`#sync-banner`) con estados sin conexión, sincronizando, pendiente, error y sincronizado; tarjeta en Ajustes con cola, última sincronización, estado del service worker y botón manual; aviso en el portal público (`#connectivity-root`).
+
+### 4.8 Capa móvil y accesibilidad (v0.3.1)
+
+- **Hoja separada:** `assets/css/mobile.css` se carga después de `styles.css`, `admin.css` y `access.css` en las cinco páginas. Todo su contenido vive bajo `@media (max-width: 900px)`, con bloques adicionales para ≤480px y para pantallas de ≤560px de alto, de modo que el escritorio conserve los estilos de la v0.3.
+- **Causa raíz del problema móvil:** las tablas del panel tenían `min-width` de 760–1040px y el libro público de 760px, dentro de contenedores con desplazamiento horizontal. En un teléfono eso ensanchaba el viewport lógico y el navegador aplicaba *shrink-to-fit*: reducía toda la interfaz, incluida la tipografía y los diálogos. La v0.3.1 elimina ese ancho mínimo en móvil y convierte las tablas en tarjetas apiladas; las celdas llevan `data-label` y lo muestran con `::before`. La E2E comprueba que `innerWidth`, `clientWidth` y `scrollWidth` coinciden con el ancho del teléfono, no solo que no haya barra horizontal.
+- **Tablas como tarjetas:** donaciones, entregas y equipo (`assets/js/panel.js`) y el libro público (`assets/js/transparency.js`) renderizan `data-label` en cada celda. El `thead` queda oculto visualmente pero sigue en el DOM para lectores de pantalla; la acción principal se convierte en un botón de ancho completo. Toda columna nueva debe añadir su `data-label`.
+- **Diálogos en hoja inferior:** `assets/css/mobile.css` ancla `.dialog` al borde inferior, fija `.dialog-head` y `.dialog-footer` y da desplazamiento interno a `.dialog-body`. En pantallas bajas el pie pasa a dos columnas. `ui.js` marca `.dialog-body` con `tabIndex = 0` cuando su contenido no cabe, para que la zona desplazable sea enfocable por teclado.
+- **Tipografía y controles:** base de 16px, microcopy de 12–13,5px, campos de 16px (evita el zoom automático de iOS), botones de 44–48px e iconos de 44px. La escala se aplica con selectores que respetan la especificidad de las hojas base.
+- **Accesibilidad:** la navegación inferior del panel es un `<nav aria-label>`; el enlace «Ver libro público» conserva nombre accesible con `aria-label` aunque en móvil se muestre solo el icono. La E2E ejecuta axe-core en 16 estados móviles (páginas, menú abierto y diálogos de donación, detalle, campaña y usuario), además de las 11 vistas de escritorio.
 
 ## 5. Persistencia local y cálculo
 
 - Estado de datos: `cuenta-clara:demo:v3` (`version: 3`, `SEED_VERSION = 3`). Las versiones v1/v2 no se migran: al cargar v0.3 se reinicia con la semilla nueva.
 - Usuarios: `cuenta-clara:auth:v1`. Sesión: `cuenta-clara:session:v1`. Caché GitHub: `cuenta-clara:github-cache:v1:...`.
-- Outbox: `cuenta-clara:outbox:v1`. Caché PWA: `cuenta-clara-v0.3.0` (nombre de caché del service worker).
+- Outbox: `cuenta-clara:outbox:v1`. Caché PWA: `cuenta-clara-v0.3.1` (nombre de caché del service worker).
 - `overallStats` excluye campañas en borrador, cuenta `pendingCount` (pendientes) y `rejectedCount` (con observaciones) por separado.
 - `pendingItems` devuelve solo `reviewStatus === 'pendiente'`.
 - Totales públicos = registros `verificado` de campañas no borrador.
@@ -233,7 +243,7 @@ Controles de integridad al verificar o crear:
 ## 10. Pruebas
 
 - `tests/cuenta-clara.test.mjs`: 23 pruebas unitarias; incluyen auth PBKDF2, login, roles, scoping, store de campañas, auditoría, moderación, stock, saldo y respaldo; además, WhatsApp y enlaces `wa.me`, folio/insignias/anónimo del acta, permiso de canal para administración/moderación, cola offline con adaptador exitoso y fallido, y coherencia del manifiesto/iconos/precaché.
-- `scripts/verificar-navegador.mjs`: E2E en Chromium/Edge con 12 grupos; incluye WhatsApp configurado por administración y moderación, solo lectura del editor, descarga de acta al guardar y desde el detalle, offline con recarga y sincronización automática, axe-core en 11 vistas, móvil y ausencia de errores de consola en el flujo principal.
+- `scripts/verificar-navegador.mjs`: E2E en Chromium/Edge con 12 grupos; incluye WhatsApp configurado por administración y moderación, solo lectura del editor, descarga de acta al guardar y desde el detalle, offline con recarga y sincronización automática, axe-core en 11 vistas de escritorio y 16 estados móviles, comprobaciones de tipografía/tarjetas/hojas inferiores en 390×844 y en horizontal, y ausencia de errores de consola en el flujo principal.
 - El flujo E2E crea su propia cuenta editora, una organización y una campaña; el grupo offline usa un contexto de navegador aparte para no alterar las cifras del respaldo. No toca datos fuera de su contexto de navegador.
 
 ## 11. Evolución a producción

@@ -1,6 +1,17 @@
 # Hoja de ruta
 
-Estado actual: **v0.3.0 · base local-first con autenticación, roles, gestión de campañas, moderación, contacto por WhatsApp, actas PDF y PWA offline**, publicada en GitHub Pages. La v0.3 permite validar de punta a punta el producto (incluido el trabajo en campo sin conexión) antes de conectar la infraestructura multiusuario real.
+Estado actual: **v0.3.1 · base local-first con autenticación, roles, gestión de campañas, moderación, contacto por WhatsApp, actas PDF, PWA offline y capa móvil optimizada**, publicada en GitHub Pages. La v0.3 permite validar de punta a punta el producto (incluido el trabajo en campo sin conexión) antes de conectar la infraestructura multiusuario real. La v0.3.1 no cambia el modelo de datos: hace usable esa base en teléfono.
+
+## v0.3.1 · entregado
+
+- [x] **Tipografía legible en móvil:** base de 16px, etiquetas y microcopy de 12–13,5px, campos de 16px para evitar el zoom automático de iOS y controles táctiles de 44–48px.
+- [x] **Tablas como tarjetas** por debajo de 900px en el panel (donaciones, entregas, equipo) y en el libro público, con etiqueta de columna visible.
+- [x] **Diálogos como hoja inferior:** cabecera y pie fijos, cuerpo con desplazamiento interno, acciones a ancho completo y dos columnas en horizontal.
+- [x] **Causa raíz corregida:** las tablas con `min-width` de 760–1040px expandían el viewport móvil y reducían toda la interfaz; ahora el ancho de layout coincide con el del teléfono en las cinco páginas y en todos los diálogos.
+- [x] **Accesibilidad móvil:** navegación inferior como landmark `<nav>`, enlace del libro con nombre accesible, cuerpo de diálogo enfocable cuando se desplaza y axe-core sin violaciones en 16 estados móviles.
+- [x] Service worker `cuenta-clara-v0.3.1` con `assets/css/mobile.css` en el precaché; 23 pruebas unitarias y E2E de 12 grupos actualizados.
+- [x] Capturas móviles y documentación de la capa móvil (ADR D-020).
+- [ ] **Publicar en `cuentaclara.trazagrowth.com`:** pendiente de asistencia; el subdominio no tiene registro DNS y no hay credenciales de Cloudflare en el entorno. La demo sigue disponible en GitHub Pages.
 
 ## v0.3.0 · entregado
 
@@ -34,6 +45,7 @@ Estado actual: **v0.3.0 · base local-first con autenticación, roles, gestión 
 ## Producción · lo que falta antes de usar datos reales
 
 - [x] Guía de producción y costos publicada; incluye decisión de alojamiento recomendada (Cloudflare Pages + Supabase Pro) y la ruta alternativa con GitHub Pages.
+- [ ] Publicar la demo en `cuentaclara.trazagrowth.com`: crear el `CNAME` `cuentaclara` → `nelsonojeda78.github.io` en Cloudflare DNS (DNS only), configurar el dominio en GitHub Pages y activar HTTPS; o conectar Cloudflare Pages con credenciales.
 - [ ] Ejecutar las Fases 0–10 de la guía con cuentas reales de Cloudflare, Supabase, Resend y el dominio `trazagrowth.com` (no configurado desde este entorno).
 - [ ] Sustituir la autenticación local por un proveedor real (Supabase Auth / OIDC) con sesiones emitidas y verificadas en servidor y recuperación de cuenta.
 - [ ] Migrar la persistencia a PostgreSQL/Supabase con RLS por organización y roles en `organization_members`.

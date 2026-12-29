@@ -6,13 +6,27 @@
   <p>
     <a href="https://nelsonojeda78.github.io/cuenta-clara/"><img alt="Sitio en GitHub Pages" src="https://img.shields.io/badge/sitio%20en%20vivo-GitHub%20Pages-0c6258?style=for-the-badge"></a>
     <a href="https://github.com/nelsonojeda78/cuenta-clara/actions/workflows/pages.yml"><img alt="Publicación" src="https://img.shields.io/github/actions/workflow/status/nelsonojeda78/cuenta-clara/pages.yml?branch=main&label=publicaci%C3%B3n&style=for-the-badge"></a>
-    <img alt="Versión" src="https://img.shields.io/badge/versi%C3%B3n-v0.3.0-f6c86a?style=for-the-badge">
+    <img alt="Versión" src="https://img.shields.io/badge/versi%C3%B3n-v0.3.1-f6c86a?style=for-the-badge">
     <a href="LICENSE"><img alt="Licencia MIT" src="https://img.shields.io/badge/licencia-MIT-0c6258?style=for-the-badge"></a>
   </p>
 </div>
 
 > [!IMPORTANT]
 > **Prototipo de demostración.** Campañas, organizaciones, cuentas, donantes, montos, números de WhatsApp y evidencias de este repositorio son **ficticios**. El sitio no procesa pagos ni recibe donaciones reales. La autenticación y la cola offline de la v0.3 viven en el navegador: sirven para validar el producto, no son una frontera de seguridad de producción. El botón de WhatsApp abre una conversación externa y el acta PDF no es un comprobante tributario.
+
+## Novedades v0.3.1 · móvil legible y diálogos que caben
+
+La v0.3.1 se centra en que Cuenta Clara se pueda usar con una mano, sin zoom y sin desbordes, **sin cambiar la experiencia de escritorio**:
+
+- **Tipografía legible en teléfono:** la base sube a 16px y las etiquetas, estados, ayudas y microcopy pasan a 12–13,5px (antes había textos de 8–11px). Los campos usan 16px para que iOS no haga zoom al enfocar.
+- **Controles táctiles:** botones de 44–48px de alto, iconos de 44px, chips y pestañas más cómodos.
+- **Tablas como tarjetas:** en pantallas de hasta 900px las tablas del panel (donaciones, entregas, equipo) y del libro público se apilan como tarjetas con la etiqueta de cada columna. Ya no hay que desplazarse en horizontal ni la tabla ensancha el viewport.
+- **Diálogos como hoja inferior:** cabecera y acciones quedan fijas, el cuerpo se desplaza por dentro, los botones ocupan todo el ancho y en horizontal pasan a dos columnas. Se cierran con Escape, con la X o tocando fuera.
+- **Se corrigió la causa raíz:** las tablas con `min-width` de 760–1040px expandían el viewport móvil y Chrome reducía toda la interfaz (texto y diálogos incluidos). Ahora el ancho de layout coincide con el del teléfono.
+- **Accesibilidad móvil:** axe-core sin violaciones en 16 estados móviles (páginas y diálogos); navegación inferior como landmark `<nav>`, enlace del libro con nombre accesible y cuerpo de diálogo enfocable cuando se desplaza.
+- **Caché:** service worker `cuenta-clara-v0.3.1`, con `assets/css/mobile.css` en el precaché.
+
+> Solo se añade la capa móvil (`assets/css/mobile.css`, cargada después de las hojas base y activa por debajo de 900px). En escritorio se mantienen los estilos y el diseño de la v0.3.
 
 ## Novedades v0.3 · contacto, acta y campo
 
@@ -53,6 +67,14 @@ En [`acceso.html`](acceso.html) hay botones de un clic para cada perfil. Tambié
 | **Libro abierto** | **Inicio** |
 | ![Transparencia](docs/capturas/transparencia.png) | ![Inicio](docs/capturas/inicio.png) |
 
+### Móvil (v0.3.1)
+
+| Inicio en teléfono | Panel de administración |
+| --- | --- |
+| ![Inicio móvil](docs/capturas/movil-inicio.png) | ![Panel móvil](docs/capturas/movil-panel.png) |
+| **Libro público como tarjetas** | **Diálogo en hoja inferior** |
+| ![Libro móvil](docs/capturas/movil-libro.png) | ![Diálogo móvil](docs/capturas/movil-dialogo-donacion.png) |
+
 **Sitio publicado (demo):** [nelsonojeda78.github.io/cuenta-clara](https://nelsonojeda78.github.io/cuenta-clara/)
 
 **Acceso al panel:** [nelsonojeda78.github.io/cuenta-clara/acceso.html](https://nelsonojeda78.github.io/cuenta-clara/acceso.html)
@@ -66,7 +88,7 @@ En [`acceso.html`](acceso.html) hay botones de un clic para cada perfil. Tambié
 - **Detalle de campaña:** historia, prioridades, meta, saldo por ejecutar, últimos movimientos, entregas con evidencia, inventario, centros de acopio y **contacto por WhatsApp** cuando la campaña está activa.
 - **Prueba social:** nombres o alias solo con consentimiento; donantes anónimos como “Una mano solidaria”.
 - **Experiencia offline:** el portal y las campañas cargan desde la caché del service worker y muestran un aviso cuando no hay conexión.
-- **Diseño responsive y accesible:** HTML semántico, foco visible, modales nativos, etiquetas ARIA, movimiento reducido y contraste verificado con axe-core.
+- **Diseño responsive y accesible:** HTML semántico, foco visible, modales nativos, etiquetas ARIA, movimiento reducido y contraste verificado con axe-core. La capa móvil v0.3.1 ajusta tipografía, controles táctiles, tablas en tarjetas y diálogos en hoja inferior; axe-core también se ejecuta sobre 16 estados móviles.
 
 ### Panel de gestión
 
@@ -97,7 +119,7 @@ En [`acceso.html`](acceso.html) hay botones de un clic para cada perfil. Tambié
 
 ### Trabajo offline y cola de sincronización
 
-- **Service worker (`sw.js`):** precachea HTML, CSS, JS, iconos, manifiesto y jsPDF con la versión `cuenta-clara-v0.3.0`; si falta un recurso, la instalación falla y se conserva la versión anterior. Solo intercepta las páginas de la app (`APP_PAGES`) con network-first y assets con extensión permitida con cache-first. Quedan fuera otros orígenes, `Authorization`, JSON, métodos distintos de GET y rutas `/api/`, `/functions/`, `/auth/`, `/rest/`, `/storage/` o `/realtime/`. Al activarse limpia cachés anteriores y toma control de las pestañas.
+- **Service worker (`sw.js`):** precachea HTML, CSS (incluida `mobile.css`), JS, iconos, manifiesto y jsPDF con la versión `cuenta-clara-v0.3.1`; si falta un recurso, la instalación falla y se conserva la versión anterior. Solo intercepta las páginas de la app (`APP_PAGES`) con network-first y assets con extensión permitida con cache-first. Quedan fuera otros orígenes, `Authorization`, JSON, métodos distintos de GET y rutas `/api/`, `/functions/`, `/auth/`, `/rest/`, `/storage/` o `/realtime/`. Al activarse limpia cachés anteriores y toma control de las pestañas.
 - **PWA:** `manifest.webmanifest` con nombre, colores, inicio, iconos de 192/512, icono maskable, Apple touch icon y atajos a Panel y Libro abierto. El registro se hace desde `assets/js/offline.js` en el portal, el acceso y el panel.
 - **Cola de salida:** cada alta o edición de donación o entrega se registra como operación `{ id, type, collection, recordId, actorId, payload, createdAt, attempts, status }` en `localStorage` bajo la clave `cuenta-clara:outbox:v1`. **En donaciones anónimas el payload elimina `donor` y `message` antes de encolarse.** Si hay conexión se envía de inmediato; si no, queda pendiente. Al volver la señal (`online`) o al recargar la app, se vacía en orden; si una operación falla con red, se reintenta con espera creciente (5 s, 10 s… hasta 60 s) mientras la pestaña siga abierta.
 - **Qué se ve:** banner persistente en el panel (“Sin conexión · N cambios en cola”, “Sincronizando…”, “Cambios sincronizados”), aviso en el portal público y tarjeta **Trabajo sin conexión** en Ajustes con cola, última sincronización, estado del service worker y botón **Sincronizar ahora**.
@@ -162,7 +184,7 @@ La prueba E2E usa `playwright-core` y `axe-core`; busca Microsoft Edge o Google 
 BROWSER_PATH="/ruta/al/chrome" pnpm test:e2e
 ```
 
-Cubre **12 grupos**: portada y filtros, libro/CSV, detalle de campaña, acceso y login, equipo/organizaciones/campañas, **configuración de WhatsApp por administración y moderación**, alcance editor/solo lectura, circuito de moderación, **descarga de acta desde el alta y desde el detalle**, inventario con control de stock, respaldo, **offline con recarga, acta local, cola persistente y sincronización automática**, **axe-core en 11 vistas**, restablecimiento y móvil sin desbordamiento. Las pruebas unitarias cubren además folio inmutable e insignias del acta, permisos del canal, payload anónimo saneado, cola con adaptador que falla y reintento automático, y coherencia del manifiesto/iconos/precaché.
+Cubre **12 grupos**: portada y filtros, libro/CSV, detalle de campaña, acceso y login, equipo/organizaciones/campañas, **configuración de WhatsApp por administración y moderación**, alcance editor/solo lectura, circuito de moderación, **descarga de acta desde el alta y desde el detalle**, inventario con control de stock, respaldo, **offline con recarga, acta local, cola persistente y sincronización automática**, **axe-core en 11 vistas de escritorio**, restablecimiento y **móvil**: sin desbordamiento ni zoom, tipografía base de 16px, campos de 16px, tablas como tarjetas, hojas inferiores con cabecera/acciones visibles, diálogos de donación, detalle, campaña y usuario, teléfono en horizontal y **axe-core en 16 estados móviles**. Las pruebas unitarias cubren además folio inmutable e insignias del acta, permisos del canal, payload anónimo saneado, cola con adaptador que falla y reintento automático, y coherencia del manifiesto/iconos/precaché (incluida `mobile.css`).
 
 > El service worker puede conservar la versión anterior durante una sesión de desarrollo. Si cambias assets, sube `VERSION` en `sw.js` y `SW_CACHE_VERSION` en `assets/js/offline.js`; la prueba unitaria de PWA exige que ambos coincidan con los archivos precacheados.
 
@@ -213,7 +235,7 @@ Más detalle en [Arquitectura](docs/arquitectura.md), [Modelo de datos](docs/mod
 ├── manifest.webmanifest          # manifiesto PWA
 ├── sw.js                         # service worker: precaché y estrategia offline
 ├── assets/
-│   ├── css/{styles,admin,access}.css
+│   ├── css/{styles,admin,access,mobile}.css
 │   ├── img/                      # favicon, iconos PWA 192/512/maskable y Apple
 │   ├── vendor/jspdf.umd.min.js   # jsPDF 4.2.1 UMD (MIT) + licencia
 │   └── js/
@@ -234,7 +256,7 @@ Más detalle en [Arquitectura](docs/arquitectura.md), [Modelo de datos](docs/mod
 ├── scripts/
 │   ├── serve.mjs                 # servidor estático local
 │   ├── validar-registro.mjs      # validador para GitHub Actions
-│   └── verificar-navegador.mjs   # E2E v0.3 (incluye acta, offline y axe)
+│   └── verificar-navegador.mjs   # E2E v0.3.1 (incluye acta, offline, móvil y axe)
 ├── tests/cuenta-clara.test.mjs   # 23 pruebas unitarias
 ├── .github/workflows/{pages,validate-record}.yml
 ├── docs/                         # arquitectura, datos, privacidad, operación, producción...
@@ -242,9 +264,11 @@ Más detalle en [Arquitectura](docs/arquitectura.md), [Modelo de datos](docs/mod
 └── LICENSE
 ```
 
-## Producción en `trazargrowth.com`
+## Producción en `trazagrowth.com`
 
 La v0.3 sigue siendo una demo local-first. Para recibir datos reales hace falta backend, identidad de servidor, evidencias privadas, backups, Realtime y gobernanza. La guía completa —paso a paso, con SQL/RLS, DNS y presupuesto— está en **[docs/produccion-cloudflare.md](docs/produccion-cloudflare.md)**.
+
+> **Estado del subdominio (29 de diciembre de 2026):** la demo está publicada en GitHub Pages; `cuentaclara.trazagrowth.com` **aún no tiene registro DNS** y desde este entorno no hay credenciales de Cloudflare para crearlo. Mientras no se añada el registro, el subdominio no resuelve. Para habilitarlo hace falta asistencia: crear en Cloudflare DNS el `CNAME` `cuentaclara` → `nelsonojeda78.github.io` (DNS only), y después configurar el dominio personalizado en GitHub Pages y activar HTTPS; o dar acceso a Cloudflare Pages/Supabase para montar la ruta de producción completa (Fases 0–10). El paso a paso está en la [guía](docs/produccion-cloudflare.md).
 
 ### Ruta recomendada (resumen)
 
