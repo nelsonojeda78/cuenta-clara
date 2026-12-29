@@ -1,6 +1,15 @@
 # Hoja de ruta
 
-Estado actual: **v0.3.1 · base local-first con autenticación, roles, gestión de campañas, moderación, contacto por WhatsApp, actas PDF, PWA offline y capa móvil optimizada**, publicada en GitHub Pages. La v0.3 permite validar de punta a punta el producto (incluido el trabajo en campo sin conexión) antes de conectar la infraestructura multiusuario real. La v0.3.1 no cambia el modelo de datos: hace usable esa base en teléfono.
+Estado actual: **v0.3.2 · base local-first con autenticación, roles, gestión de campañas, moderación, contacto por WhatsApp, actas PDF, PWA offline y capa móvil optimizada**, publicada en **`https://cuentaclara.trazagrowth.com/`** con HTTPS forzado sobre GitHub Pages. La v0.3 permite validar de punta a punta el producto (incluido el trabajo en campo sin conexión) antes de conectar la infraestructura multiusuario real. La v0.3.2 mantiene la demo local-first: el subdominio es la puerta de entrada, no un backend compartido.
+
+## v0.3.2 · entregado
+
+- [x] **Subdominio activo:** `https://cuentaclara.trazagrowth.com/` con `CNAME` de Cloudflare (`cuentaclara` → `nelsonojeda78.github.io`, DNS only), dominio personalizado en GitHub Pages, certificado aprobado y **Enforce HTTPS** activo.
+- [x] **Redirección del espejo:** `nelsonojeda78.github.io/cuenta-clara/` redirige al subdominio conservando ruta y parámetros.
+- [x] **URLs canónicas:** `siteUrl` en `assets/js/config.js` y `sitemap.xml` actualizados al subdominio; las actas PDF enlazan la campaña en `cuentaclara.trazagrowth.com`.
+- [x] **Caché PWA:** service worker `cuenta-clara-v0.3.2` para propagar el nuevo `config.js`; el subdominio es un origen nuevo y no hereda los datos locales de `github.io`.
+- [x] Prueba de humo en el subdominio: HTTPS válido, redirección HTTP→HTTPS, service worker en la raíz, caché con `mobile.css`, móvil 390×844 sin desbordamiento, panel y diálogo en hoja inferior, escritorio 1440 px.
+- [x] 23 pruebas unitarias y E2E de 12 grupos; documentación y ADR D-021 actualizados.
 
 ## v0.3.1 · entregado
 
@@ -11,8 +20,6 @@ Estado actual: **v0.3.1 · base local-first con autenticación, roles, gestión 
 - [x] **Accesibilidad móvil:** navegación inferior como landmark `<nav>`, enlace del libro con nombre accesible, cuerpo de diálogo enfocable cuando se desplaza y axe-core sin violaciones en 16 estados móviles.
 - [x] Service worker `cuenta-clara-v0.3.1` con `assets/css/mobile.css` en el precaché; 23 pruebas unitarias y E2E de 12 grupos actualizados.
 - [x] Capturas móviles y documentación de la capa móvil (ADR D-020).
-- [ ] **Publicar en `cuentaclara.trazagrowth.com`:** pendiente de asistencia; el subdominio no tiene registro DNS y no hay credenciales de Cloudflare en el entorno. La demo sigue disponible en GitHub Pages.
-
 ## v0.3.0 · entregado
 
 - [x] Botón público **Contáctanos por WhatsApp** por campaña, con enlace `wa.me`, mensaje prellenado y contacto visible; solo en campañas activas.
@@ -45,7 +52,7 @@ Estado actual: **v0.3.1 · base local-first con autenticación, roles, gestión 
 ## Producción · lo que falta antes de usar datos reales
 
 - [x] Guía de producción y costos publicada; incluye decisión de alojamiento recomendada (Cloudflare Pages + Supabase Pro) y la ruta alternativa con GitHub Pages.
-- [ ] Publicar la demo en `cuentaclara.trazagrowth.com`: crear el `CNAME` `cuentaclara` → `nelsonojeda78.github.io` en Cloudflare DNS (DNS only), configurar el dominio en GitHub Pages y activar HTTPS; o conectar Cloudflare Pages con credenciales.
+- [x] Publicar la demo en `cuentaclara.trazagrowth.com` (v0.3.2): `CNAME` en Cloudflare DNS, dominio personalizado en GitHub Pages, certificado y HTTPS forzado. El subdominio sirve la demo local-first; la producción multiusuario sigue pendiente de las Fases 0–10.
 - [ ] Ejecutar las Fases 0–10 de la guía con cuentas reales de Cloudflare, Supabase, Resend y el dominio `trazagrowth.com` (no configurado desde este entorno).
 - [ ] Sustituir la autenticación local por un proveedor real (Supabase Auth / OIDC) con sesiones emitidas y verificadas en servidor y recuperación de cuenta.
 - [ ] Migrar la persistencia a PostgreSQL/Supabase con RLS por organización y roles en `organization_members`.

@@ -54,7 +54,7 @@ function esc(value) { return escapeHtml(value); }
 function initShell() {
   if (!document.querySelector('.icon-sprite')) document.body.insertAdjacentHTML('afterbegin', iconSprite());
   if (!currentUser) return;
-  const modePill = CONFIG.demoMode ? 'v0.3.1 · autenticación local' : 'Lectura desde GitHub';
+  const modePill = CONFIG.demoMode ? 'v0.3.2 · autenticación local' : 'Lectura desde GitHub';
   const modeTitle = CONFIG.demoMode ? 'Datos y sesión locales' : 'Libro conectado';
   const modeText = CONFIG.demoMode
     ? 'Cuentas, contraseñas y cambios viven solo en este navegador. La cola offline se sincroniza localmente; en producción se conecta al backend.'
@@ -85,7 +85,7 @@ function initShell() {
     '    <header class="admin-topbar">',
     '      <button type="button" class="admin-menu-btn" data-action="toggle-menu" aria-controls="admin-sidebar" aria-expanded="false" aria-label="Abrir menú de navegación">' + icon('menu') + '</button>',
     '      <div class="admin-topbar-copy"><span class="admin-top-kicker" id="admin-top-kicker">Vista general</span><h1 id="admin-top-title">Resumen</h1></div>',
-    '      <div class="admin-topbar-right"><span class="admin-source-pill" id="admin-source-pill"><span class="live-dot" aria-hidden="true"></span>' + (CONFIG.demoMode ? 'v0.3.1 · sesión local' : 'GitHub · verificado') + '</span><a class="admin-topbar-link" href="transparencia.html" target="_blank" rel="noopener" aria-label="Ver libro público"><span>Ver libro público</span>' + icon('arrow-up-right') + '</a></div>',
+    '      <div class="admin-topbar-right"><span class="admin-source-pill" id="admin-source-pill"><span class="live-dot" aria-hidden="true"></span>' + (CONFIG.demoMode ? 'v0.3.2 · sesión local' : 'GitHub · verificado') + '</span><a class="admin-topbar-link" href="transparencia.html" target="_blank" rel="noopener" aria-label="Ver libro público"><span>Ver libro público</span>' + icon('arrow-up-right') + '</a></div>',
     '    </header>',
     '    <div class="sync-banner" id="sync-banner" role="status" aria-live="polite" hidden></div>',
     '    <main class="admin-content" id="admin-view" tabindex="-1"></main>',

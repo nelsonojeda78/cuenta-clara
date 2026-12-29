@@ -1,11 +1,11 @@
-/* Cuenta Clara · service worker v0.3.1
+/* Cuenta Clara · service worker v0.3.2
  * Estrategia: app shell precacheado, navegación network-first con respaldo offline
  * y recursos estáticos locales con cache-first. Solo se interceptan páginas de la
  * app y assets con extensión permitida del mismo origen; las API, JSON, peticiones
  * con Authorization, fuentes y wa.me quedan fuera de la caché. Sube VERSION al
  * publicar cambios de assets.
  */
-const VERSION = 'cuenta-clara-v0.3.1';
+const VERSION = 'cuenta-clara-v0.3.2';
 const PRECACHE = [
   'index.html',
   'transparencia.html',

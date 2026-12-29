@@ -519,7 +519,7 @@ test('acta v0.3: folio determinista, datos, anonimato e insignias', () => {
   assert.equal(model.message, 'Con cariño para las familias.');
   assert.deepEqual(model.badges.map((badge) => badge.label), ['Corazón solidario', 'Grano de arena', 'Guardián del agua']);
   assert.match(model.publicUrl, /campana\.html\?id=manabi-agua$/);
-  assert.match(model.publicUrl, /^https:\/\/nelsonojeda78\.github\.io\/cuenta-clara\//);
+  assert.match(model.publicUrl, /^https:\/\/cuentaclara\.trazagrowth\.com\//);
   assert.match(model.disclaimer, /No constituye comprobante tributario/);
   assert.equal(model.issuedOnLabel, '28 de diciembre de 2026');
 
@@ -670,7 +670,7 @@ test('PWA v0.3: manifiesto, iconos y precaché coherentes con los archivos publi
     assert.ok(info.size > 500, 'El icono ' + icon.src + ' debe existir.');
   }
   const sw = await fs.readFile(path.join(root, 'sw.js'), 'utf8');
-  assert.ok(sw.includes("const VERSION = 'cuenta-clara-v0.3.1'"));
+  assert.ok(sw.includes("const VERSION = 'cuenta-clara-v0.3.2'"));
   assert.ok(sw.includes('assets/vendor/jspdf.umd.min.js'));
   assert.ok(sw.includes('assets/js/acta.js'));
   assert.ok(sw.includes('assets/js/offline.js'));
@@ -697,7 +697,7 @@ test('PWA v0.3: manifiesto, iconos y precaché coherentes con los archivos publi
     assert.ok(html.includes('apple-touch-icon'));
     assert.ok(html.includes('assets/css/mobile.css'), 'Debe cargar la capa móvil.');
   }
-  assert.match(await fs.readFile(path.join(root, 'assets/js/offline.js'), 'utf8'), /export const SW_CACHE_VERSION = 'cuenta-clara-v0\.3\.1'/);
+  assert.match(await fs.readFile(path.join(root, 'assets/js/offline.js'), 'utf8'), /export const SW_CACHE_VERSION = 'cuenta-clara-v0\.3\.2'/);
   assert.match(await fs.readFile(path.join(root, 'assets/js/layout.js'), 'utf8'), /initOffline\(\)/);
   assert.match(await fs.readFile(path.join(root, 'assets/js/panel.js'), 'utf8'), /initOffline\(\)/);
 });

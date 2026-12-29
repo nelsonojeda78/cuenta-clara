@@ -1,8 +1,8 @@
 # Arquitectura de Cuenta Clara
 
-## 1. Resumen ejecutivo · v0.3.1
+## 1. Resumen ejecutivo · v0.3.2
 
-Cuenta Clara es una aplicación **estática, sin servidor propio**, publicada en GitHub Pages. La v0.3 parte de la capa de **autenticación local, roles, alcance por organización, gestión de campañas y moderación con auditoría** de la v0.2 y añade **contacto por WhatsApp por campaña, actas PDF con insignias, PWA y una cola offline con sincronización automática**. El antiguo libro de lectura GitHub se mantiene como modo heredado. La v0.3.1 no cambia el modelo de datos ni el backend: añade la **capa móvil** (`assets/css/mobile.css`) que hace legible y operable la misma aplicación en teléfono.
+Cuenta Clara es una aplicación **estática, sin servidor propio**, publicada en **`https://cuentaclara.trazagrowth.com/`** sobre GitHub Pages. La v0.3 parte de la capa de **autenticación local, roles, alcance por organización, gestión de campañas y moderación con auditoría** de la v0.2 y añade **contacto por WhatsApp por campaña, actas PDF con insignias, PWA y una cola offline con sincronización automática**. El antiguo libro de lectura GitHub se mantiene como modo heredado. La v0.3.1 no cambia el modelo de datos ni el backend: añade la **capa móvil** (`assets/css/mobile.css`) que hace legible y operable la misma aplicación en teléfono. La v0.3.2 publica la demo en el subdominio con HTTPS forzado y actualiza `siteUrl`, `sitemap.xml` y la caché PWA; el modelo de datos y la arquitectura no cambian.
 
 | Modo | Fuente de verdad | Escritura | Sincronización | Uso previsto |
 | --- | --- | --- | --- | --- |
@@ -75,7 +75,7 @@ flowchart LR
 | `assets/js/ui.js` · `layout.js` | Iconos, diálogos, toasts, cabecera, pie y aviso de demo. |
 | `assets/css/mobile.css` | Capa móvil v0.3.1: tipografía y controles táctiles, tablas como tarjetas y diálogos en hoja inferior, solo por debajo de 900px. |
 | `scripts/validar-registro.mjs` | Validación automática de issues (modo GitHub legado). |
-| `scripts/verificar-navegador.mjs` | E2E v0.3.1 con Playwright + axe-core; incluye WhatsApp, acta, offline y 16 estados móviles. |
+| `scripts/verificar-navegador.mjs` | E2E v0.3.2 con Playwright + axe-core; incluye WhatsApp, acta, offline y 16 estados móviles. |
 
 ## 4. Autenticación y autorización (v0.2, vigente en v0.3)
 
@@ -172,7 +172,7 @@ Controles de integridad al verificar o crear:
 ### 4.7 PWA, service worker y cola offline
 
 - **Registro:** `initOffline()` se llama en el portal, el acceso y el panel. Registra `sw.js` con ámbito relativo a la raíz, escucha `online`/`offline` y se puede invocar de forma idempotente. Requiere `localhost` o HTTPS.
-- **Service worker:** precachea HTML, CSS (incluida `mobile.css`), JS, iconos, manifiesto y jsPDF bajo `cuenta-clara-v0.3.1` con `cache.addAll` atómico; si falta un recurso, la instalación falla y se conserva la versión anterior. Intercepta solo navegaciones de `APP_PAGES` (network-first con respaldo en caché ignorando query) y assets con extensión permitida (cache-first). Excluye otros orígenes, métodos distintos de GET, cabecera `Authorization`, JSON y rutas `/api/`, `/functions/`, `/auth/`, `/rest/`, `/storage/` y `/realtime/`. Al activarse borra cachés anteriores. En producción **no** debe cachear respuestas de Supabase, sesiones ni evidencias.
+- **Service worker:** precachea HTML, CSS (incluida `mobile.css`), JS, iconos, manifiesto y jsPDF bajo `cuenta-clara-v0.3.2` con `cache.addAll` atómico; si falta un recurso, la instalación falla y se conserva la versión anterior. Intercepta solo navegaciones de `APP_PAGES` (network-first con respaldo en caché ignorando query) y assets con extensión permitida (cache-first). Excluye otros orígenes, métodos distintos de GET, cabecera `Authorization`, JSON y rutas `/api/`, `/functions/`, `/auth/`, `/rest/`, `/storage/` y `/realtime/`. Al activarse borra cachés anteriores. En producción **no** debe cachear respuestas de Supabase, sesiones ni evidencias.
 - **Outbox:** `localStorage['cuenta-clara:outbox:v1']` contiene operaciones FIFO con `id`, `type`, `collection`, `recordId`, `actorId`, `payload`, `createdAt`, `attempts` y `status`. Se encola cada alta/edición de donación o entrega; en donaciones anónimas el payload encolado elimina `donor` y `message`. Si hay red, `flushOutbox()` se ejecuta de inmediato; si no, espera al evento `online` o al siguiente arranque. Si una operación falla, se marca `error`, se conserva y se detiene el lote; al reintentar se incrementa `attempts`. Con red y la pestaña abierta, un fallo programa un reintento con espera creciente (5 s, 10 s… hasta 60 s); al volver la señal o recargar se intenta de nuevo.
 - **Adaptador:** en demo, `localDemoAdapter` confirma contra el mismo navegador. `setSyncAdapter(fn)` permite inyectar el envío real a Supabase con el `id` de la operación como clave de idempotencia. `clearOutbox()` se llama al restablecer la demo o importar un respaldo.
 - **Interfaz:** banner del panel (`#sync-banner`) con estados sin conexión, sincronizando, pendiente, error y sincronizado; tarjeta en Ajustes con cola, última sincronización, estado del service worker y botón manual; aviso en el portal público (`#connectivity-root`).
@@ -190,7 +190,7 @@ Controles de integridad al verificar o crear:
 
 - Estado de datos: `cuenta-clara:demo:v3` (`version: 3`, `SEED_VERSION = 3`). Las versiones v1/v2 no se migran: al cargar v0.3 se reinicia con la semilla nueva.
 - Usuarios: `cuenta-clara:auth:v1`. Sesión: `cuenta-clara:session:v1`. Caché GitHub: `cuenta-clara:github-cache:v1:...`.
-- Outbox: `cuenta-clara:outbox:v1`. Caché PWA: `cuenta-clara-v0.3.1` (nombre de caché del service worker).
+- Outbox: `cuenta-clara:outbox:v1`. Caché PWA: `cuenta-clara-v0.3.2` (nombre de caché del service worker).
 - `overallStats` excluye campañas en borrador, cuenta `pendingCount` (pendientes) y `rejectedCount` (con observaciones) por separado.
 - `pendingItems` devuelve solo `reviewStatus === 'pendiente'`.
 - Totales públicos = registros `verificado` de campañas no borrador.
@@ -217,7 +217,9 @@ Controles de integridad al verificar o crear:
 
 - `.github/workflows/pages.yml`: en push a `main` corre tests, empaqueta la raíz y despliega con `actions/deploy-pages`.
 - No hay build ni secretos añadidos. `GITHUB_TOKEN` solo se usa en la acción de validación de issues.
-- URL: `https://nelsonojeda78.github.io/cuenta-clara/`.
+- URL pública: `https://cuentaclara.trazagrowth.com/` (dominio personalizado de GitHub Pages, certificado aprobado y **Enforce HTTPS**). El espejo `https://nelsonojeda78.github.io/cuenta-clara/` redirige al subdominio conservando ruta y parámetros; el CNAME de Cloudflare (`cuentaclara` → `nelsonojeda78.github.io`) está en DNS only.
+- **URLs canónicas:** `siteUrl` en `assets/js/config.js` (enlaces de las actas PDF) y `sitemap.xml` usan el subdominio. El sitio no tiene etiquetas canónicas propias en el HTML; si se añaden, deben apuntar al subdominio.
+- **Origen nuevo:** al servir la app en `cuentaclara.trazagrowth.com` en lugar de `nelsonojeda78.github.io`, `localStorage`, la cola offline y el service worker anteriores no se heredan. Quien haya probado la demo en `github.io` empieza con datos limpios en el subdominio.
 - El cambio de modelo de datos se refleja en `SEED_VERSION`; al subirla se invalidan almacenamientos anteriores de demo.
 - La PWA se actualiza subiendo a la vez `VERSION` en `sw.js` y `SW_CACHE_VERSION` en `assets/js/offline.js`; la prueba unitaria de PWA comprueba que todos los recursos listados estén precacheados y que la versión coincida.
 - Cada usuario recibe el service worker nuevo en la siguiente carga (`skipWaiting` + `clients.claim`); las pestañas abiertas pueden seguir con la versión anterior hasta recargar. Para producción, Cloudflare Pages puede servir cabeceras de seguridad desde `_headers`.

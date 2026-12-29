@@ -4,15 +4,22 @@
   <p><strong>La ayuda se ve. La confianza se queda.</strong></p>
   <p>Transparencia, contacto directo y rendición de cuentas para campañas de ayuda solidaria en Ecuador.</p>
   <p>
-    <a href="https://nelsonojeda78.github.io/cuenta-clara/"><img alt="Sitio en GitHub Pages" src="https://img.shields.io/badge/sitio%20en%20vivo-GitHub%20Pages-0c6258?style=for-the-badge"></a>
+    <a href="https://cuentaclara.trazagrowth.com/"><img alt="Sitio en vivo" src="https://img.shields.io/badge/sitio%20en%20vivo-cuentaclara.trazagrowth.com-0c6258?style=for-the-badge"></a>
     <a href="https://github.com/nelsonojeda78/cuenta-clara/actions/workflows/pages.yml"><img alt="Publicación" src="https://img.shields.io/github/actions/workflow/status/nelsonojeda78/cuenta-clara/pages.yml?branch=main&label=publicaci%C3%B3n&style=for-the-badge"></a>
-    <img alt="Versión" src="https://img.shields.io/badge/versi%C3%B3n-v0.3.1-f6c86a?style=for-the-badge">
+    <img alt="Versión" src="https://img.shields.io/badge/versi%C3%B3n-v0.3.2-f6c86a?style=for-the-badge">
     <a href="LICENSE"><img alt="Licencia MIT" src="https://img.shields.io/badge/licencia-MIT-0c6258?style=for-the-badge"></a>
   </p>
 </div>
 
 > [!IMPORTANT]
 > **Prototipo de demostración.** Campañas, organizaciones, cuentas, donantes, montos, números de WhatsApp y evidencias de este repositorio son **ficticios**. El sitio no procesa pagos ni recibe donaciones reales. La autenticación y la cola offline de la v0.3 viven en el navegador: sirven para validar el producto, no son una frontera de seguridad de producción. El botón de WhatsApp abre una conversación externa y el acta PDF no es un comprobante tributario.
+
+## Novedades v0.3.2 · dominio propio y HTTPS
+
+- **Publicada en https://cuentaclara.trazagrowth.com/:** dominio personalizado de GitHub Pages con el registro `CNAME` `cuentaclara` → `nelsonojeda78.github.io` en Cloudflare (**DNS only**), certificado emitido y **Enforce HTTPS** activo. El enlace `nelsonojeda78.github.io/cuenta-clara/` redirige al subdominio conservando ruta y parámetros.
+- **URLs canónicas:** `siteUrl` en `assets/js/config.js` (enlaces públicos de las actas PDF) y `sitemap.xml` apuntan ya al subdominio. El acta de una donación enlaza la campaña en `cuentaclara.trazagrowth.com`.
+- **Caché PWA:** service worker `cuenta-clara-v0.3.2` para que los navegadores que ya visitaron el subdominio tomen el nuevo `config.js`. El subdominio es un origen nuevo: los datos locales de `github.io` no se migran.
+- **Sigue siendo la demo local-first:** los datos viven en el navegador de cada persona; el subdominio no es una instancia multiusuario. Para producción real hay que completar las Fases 2–10 con Supabase (y reemplazar el origen por Cloudflare Pages o usar otro subdominio). Ver el ADR D-021 y la [guía](docs/produccion-cloudflare.md).
 
 ## Novedades v0.3.1 · móvil legible y diálogos que caben
 
@@ -75,9 +82,11 @@ En [`acceso.html`](acceso.html) hay botones de un clic para cada perfil. Tambié
 | **Libro público como tarjetas** | **Diálogo en hoja inferior** |
 | ![Libro móvil](docs/capturas/movil-libro.png) | ![Diálogo móvil](docs/capturas/movil-dialogo-donacion.png) |
 
-**Sitio publicado (demo):** [nelsonojeda78.github.io/cuenta-clara](https://nelsonojeda78.github.io/cuenta-clara/)
+**Sitio publicado (demo):** [cuentaclara.trazagrowth.com](https://cuentaclara.trazagrowth.com/)
 
-**Acceso al panel:** [nelsonojeda78.github.io/cuenta-clara/acceso.html](https://nelsonojeda78.github.io/cuenta-clara/acceso.html)
+**Acceso al panel:** [cuentaclara.trazagrowth.com/acceso.html](https://cuentaclara.trazagrowth.com/acceso.html)
+
+> El espejo de GitHub Pages (`nelsonojeda78.github.io/cuenta-clara/`) redirige al subdominio.
 
 ## Qué incluye
 
@@ -119,7 +128,7 @@ En [`acceso.html`](acceso.html) hay botones de un clic para cada perfil. Tambié
 
 ### Trabajo offline y cola de sincronización
 
-- **Service worker (`sw.js`):** precachea HTML, CSS (incluida `mobile.css`), JS, iconos, manifiesto y jsPDF con la versión `cuenta-clara-v0.3.1`; si falta un recurso, la instalación falla y se conserva la versión anterior. Solo intercepta las páginas de la app (`APP_PAGES`) con network-first y assets con extensión permitida con cache-first. Quedan fuera otros orígenes, `Authorization`, JSON, métodos distintos de GET y rutas `/api/`, `/functions/`, `/auth/`, `/rest/`, `/storage/` o `/realtime/`. Al activarse limpia cachés anteriores y toma control de las pestañas.
+- **Service worker (`sw.js`):** precachea HTML, CSS (incluida `mobile.css`), JS, iconos, manifiesto y jsPDF con la versión `cuenta-clara-v0.3.2`; si falta un recurso, la instalación falla y se conserva la versión anterior. Solo intercepta las páginas de la app (`APP_PAGES`) con network-first y assets con extensión permitida con cache-first. Quedan fuera otros orígenes, `Authorization`, JSON, métodos distintos de GET y rutas `/api/`, `/functions/`, `/auth/`, `/rest/`, `/storage/` o `/realtime/`. Al activarse limpia cachés anteriores y toma control de las pestañas.
 - **PWA:** `manifest.webmanifest` con nombre, colores, inicio, iconos de 192/512, icono maskable, Apple touch icon y atajos a Panel y Libro abierto. El registro se hace desde `assets/js/offline.js` en el portal, el acceso y el panel.
 - **Cola de salida:** cada alta o edición de donación o entrega se registra como operación `{ id, type, collection, recordId, actorId, payload, createdAt, attempts, status }` en `localStorage` bajo la clave `cuenta-clara:outbox:v1`. **En donaciones anónimas el payload elimina `donor` y `message` antes de encolarse.** Si hay conexión se envía de inmediato; si no, queda pendiente. Al volver la señal (`online`) o al recargar la app, se vacía en orden; si una operación falla con red, se reintenta con espera creciente (5 s, 10 s… hasta 60 s) mientras la pestaña siga abierta.
 - **Qué se ve:** banner persistente en el panel (“Sin conexión · N cambios en cola”, “Sincronizando…”, “Cambios sincronizados”), aviso en el portal público y tarjeta **Trabajo sin conexión** en Ajustes con cola, última sincronización, estado del service worker y botón **Sincronizar ahora**.
@@ -256,7 +265,7 @@ Más detalle en [Arquitectura](docs/arquitectura.md), [Modelo de datos](docs/mod
 ├── scripts/
 │   ├── serve.mjs                 # servidor estático local
 │   ├── validar-registro.mjs      # validador para GitHub Actions
-│   └── verificar-navegador.mjs   # E2E v0.3.1 (incluye acta, offline, móvil y axe)
+│   └── verificar-navegador.mjs   # E2E v0.3.2 (incluye acta, offline, móvil y axe)
 ├── tests/cuenta-clara.test.mjs   # 23 pruebas unitarias
 ├── .github/workflows/{pages,validate-record}.yml
 ├── docs/                         # arquitectura, datos, privacidad, operación, producción...
@@ -268,12 +277,12 @@ Más detalle en [Arquitectura](docs/arquitectura.md), [Modelo de datos](docs/mod
 
 La v0.3 sigue siendo una demo local-first. Para recibir datos reales hace falta backend, identidad de servidor, evidencias privadas, backups, Realtime y gobernanza. La guía completa —paso a paso, con SQL/RLS, DNS y presupuesto— está en **[docs/produccion-cloudflare.md](docs/produccion-cloudflare.md)**.
 
-> **Estado del subdominio (29 de diciembre de 2026):** la demo está publicada en GitHub Pages; `cuentaclara.trazagrowth.com` **aún no tiene registro DNS** y desde este entorno no hay credenciales de Cloudflare para crearlo. Mientras no se añada el registro, el subdominio no resuelve. Para habilitarlo hace falta asistencia: crear en Cloudflare DNS el `CNAME` `cuentaclara` → `nelsonojeda78.github.io` (DNS only), y después configurar el dominio personalizado en GitHub Pages y activar HTTPS; o dar acceso a Cloudflare Pages/Supabase para montar la ruta de producción completa (Fases 0–10). El paso a paso está en la [guía](docs/produccion-cloudflare.md).
+> **Estado del subdominio (29 de diciembre de 2026):** `cuentaclara.trazagrowth.com` **ya está activo** sirviendo la demo v0.3.2 con GitHub Pages y **HTTPS forzado** (CNAME de Cloudflare en DNS only). `nelsonojeda78.github.io/cuenta-clara/` redirige al subdominio conservando ruta y parámetros. Es la **demo local-first**: los datos quedan en el navegador de cada visitante y no hay backend compartido. Para una producción real con datos compartidos hay que completar las Fases 2–10 (Supabase Auth/Postgres/Storage, backups, LOPDP) y reemplazar el origen por Cloudflare Pages o usar otro subdominio; el paso a paso está en la [guía](docs/produccion-cloudflare.md).
 
 ### Ruta recomendada (resumen)
 
-1. **Frontend de producción en Cloudflare Pages** (gratis) conectado a una rama de producción, dejando GitHub Pages como demo. Alternativa: GitHub Pages con dominio personalizado y proxy de Cloudflare; la guía incluye ambas rutas.
-2. **DNS en Cloudflare:** publicar en `cuentaclara.trazagrowth.com`. Con Cloudflare Pages, añade el dominio personalizado al proyecto y deja que Cloudflare emita el certificado. Si usas GitHub Pages, crea un `CNAME` del subdominio a `nelsonojeda78.github.io` primero en **DNS only** (nube gris), configura el dominio en GitHub, espera el certificado y activa **Enforce HTTPS**; solo después se puede activar el proxy naranja con SSL/TLS **Full (strict)**.
+1. **Frontend de producción en Cloudflare Pages** (gratis) conectado a una rama de producción. La demo actual ya vive en `cuentaclara.trazagrowth.com` con GitHub Pages; la guía explica cómo reemplazar ese origen por Cloudflare Pages o usar otro subdominio para producción (p. ej. `app.trazagrowth.com`). Alternativa: GitHub Pages con dominio personalizado y proxy de Cloudflare; la guía incluye ambas rutas.
+2. **DNS y HTTPS:** el subdominio ya tiene su `CNAME` a GitHub Pages y el certificado emitido. Para la ruta con Cloudflare Pages, añade el dominio personalizado al proyecto (o usa otro subdominio) y deja que Cloudflare emita el certificado; si algún día activas el proxy naranja sobre GitHub Pages, hazlo solo después de que **Enforce HTTPS** funcione y con SSL/TLS **Full (strict)**.
 3. **Supabase** en `sa-east-1` (São Paulo) con plan Pro para producción. Aplicar el esquema y las políticas de la guía (organizaciones, membresías, campañas, movimientos, evidencias, inventario derivado, auditoría append-only) y las RPC de moderación, stock/saldo, auto-verificación bloqueada y sincronización idempotente del outbox.
 4. **Auth de Supabase** con correo y SMTP de Resend, PKCE, invitaciones, recuperación, MFA para administración/moderación y redirects al subdominio. El frontend usa solo la clave publicable; la clave secreta nunca sale del servidor.
 5. **Evidencias** en un bucket privado de Supabase Storage (o R2) con redacción previa, límites de MIME/tamaño, análisis de malware y URLs firmadas de corta duración.

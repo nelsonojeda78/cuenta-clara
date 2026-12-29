@@ -328,4 +328,4 @@ export function initOffline() {
   if (syncState.online) flushOutbox().catch(() => {});
 }
 
-export const SW_CACHE_VERSION = 'cuenta-clara-v0.3.1';
+export const SW_CACHE_VERSION = 'cuenta-clara-v0.3.2';

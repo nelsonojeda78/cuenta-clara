@@ -10,7 +10,7 @@ export const CONFIG = Object.freeze({
   // URL pública del sitio. Se usa para los enlaces de las actas PDF.
   // El manifiesto PWA usa rutas relativas y no depende de este valor.
   // Al publicar en un subdominio propio, cámbiala por la URL definitiva (con / final).
-  siteUrl: 'https://nelsonojeda78.github.io/cuenta-clara/'
+  siteUrl: 'https://cuentaclara.trazagrowth.com/'
 });
 
 export const REPO_URL = `https://github.com/${CONFIG.repo.owner}/${CONFIG.repo.name}`;

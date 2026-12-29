@@ -5,11 +5,11 @@
 | Dato | Valor |
 | --- | --- |
 | Versión de la guía | 1.0 · diciembre de 2026 |
-| Producto de partida | Cuenta Clara v0.3.1: PWA estática, panel local, outbox simulado y capa móvil |
+| Producto de partida | Cuenta Clara v0.3.2: PWA estática, panel local, outbox simulado, capa móvil y demo publicada en el subdominio |
 | Repositorio | [nelsonojeda78/cuenta-clara](https://github.com/nelsonojeda78/cuenta-clara) |
-| Demo publicada | [nelsonojeda78.github.io/cuenta-clara](https://nelsonojeda78.github.io/cuenta-clara/) |
+| Demo publicada | [cuentaclara.trazagrowth.com](https://cuentaclara.trazagrowth.com/) (GitHub Pages con dominio personalizado; `nelsonojeda78.github.io/cuenta-clara/` redirige) |
 | Dominio | `trazagrowth.com`, ya propiedad del usuario y con DNS en Cloudflare |
-| Subdominio de producción | `cuentaclara.trazagrowth.com`: pendiente de registro DNS y credenciales (ver Fase 1) |
+| Subdominio de producción | `cuentaclara.trazagrowth.com`: activo con la demo v0.3.2 en GitHub Pages y HTTPS forzado. Para producción hay que reemplazar el origen por Cloudflare Pages o usar otro subdominio (ver Fase 1) |
 | Precios de lista consultados | 28 de diciembre de 2026 (hora de Ecuador) |
 | Moneda | Dólares de EE. UU. (USD) |
 
@@ -104,9 +104,9 @@ Fuera de la plataforma: el botón de **WhatsApp** de una campaña es un enlace `
 | Relación con la demo | Si se configura dominio personalizado, el sitio de `github.io` redirige al subdominio: demo y producción ya no conviven en el mismo sitio | Permite dejar GitHub Pages como demo y publicar producción en el subdominio |
 | Mantenimiento | Ya está funcionando; cero migración | Requiere conectar el repositorio y separar la configuración de producción |
 
-**Recomendación:** usar **Cloudflare Pages para el sitio de producción** en `cuentaclara.trazagrowth.com` y conservar **GitHub Pages como demo** en `nelsonojeda78.github.io/cuenta-clara/`. Es la opción que permite tener cabeceras de seguridad versionadas, TLS gestionado por Cloudflare y una demo separada. La ruta con GitHub Pages es perfectamente válida si prefieres no migrar; en ese caso el subdominio se configura en GitHub y las cabeceras se añaden con el proxy naranja de Cloudflare y Transform Rules, aceptando que el sitio de `github.io` pasará a redirigir al subdominio. Los pasos de ambas rutas están en la Fase 1.
+**Recomendación:** usar **Cloudflare Pages para el sitio de producción** y conservar **GitHub Pages como demo**, con orígenes separados. Es la opción que permite tener cabeceras de seguridad versionadas, TLS gestionado por Cloudflare y una demo aislada. La demo actual ya está publicada en `cuentaclara.trazagrowth.com` con GitHub Pages (v0.3.2); para producción hay que decidir si se reemplaza ese origen por Cloudflare Pages (devolviendo la demo a GitHub Pages u otro subdominio) o si se dedica otro subdominio a producción. La ruta con GitHub Pages es perfectamente válida si prefieres no migrar: el subdominio se configura en GitHub y las cabeceras se añaden con el proxy naranja de Cloudflare y Transform Rules, aceptando que el sitio de `github.io` pasará a redirigir al subdominio. Los pasos de ambas rutas están en la Fase 1.
 
-> **Estado del subdominio al 29 de diciembre de 2026.** `cuentaclara.trazagrowth.com` todavía no tiene registro DNS y el entorno de desarrollo no dispone de credenciales de Cloudflare, así que la Fase 1 aún no se ha ejecutado: la demo publicada sigue únicamente en GitHub Pages. Mientras no exista el `CNAME`, el subdominio no resuelve. Para un ejemplo inmediato se puede usar la ruta de GitHub Pages de la Fase 1 (solo requiere crear el registro en Cloudflare y configurar el dominio en GitHub); para una instancia de producción con datos compartidos hay que completar además las Fases 2–10 con Supabase, Auth, evidencias y respaldos.
+> **Estado del subdominio al 29 de diciembre de 2026.** `cuentaclara.trazagrowth.com` **ya está activo** con la demo v0.3.2 en GitHub Pages: el `CNAME` de Cloudflare (`cuentaclara` → `nelsonojeda78.github.io`, DNS only) está creado, el dominio personalizado está configurado en GitHub Pages, el certificado fue aprobado y **Enforce HTTPS** está activo. La Ruta A de la Fase 1 ya se ejecutó para la demo. Para una instancia de producción con datos compartidos hay que completar las Fases 2–10 con Supabase, Auth, evidencias y respaldos, y decidir si se reemplaza el origen de ese subdominio por Cloudflare Pages (moviendo la demo a GitHub Pages u otro subdominio) o se dedica otro subdominio a producción.
 
 ### 1.4 Costos por escenario
 
@@ -154,7 +154,7 @@ Los importes son **precios de lista** a la fecha de consulta, sin impuestos ni c
 | Tema | Propuesta | Motivo |
 | --- | --- | --- |
 | URL de producción | `https://cuentaclara.trazagrowth.com/` | Subdominio de primer nivel, cubierto por Universal SSL de Cloudflare y con certificado gratuito |
-| Demo pública | Mantener `https://nelsonojeda78.github.io/cuenta-clara/` con `demoMode: true` | La demo sirve para enseñar el producto sin datos reales; no debe compartir origen con producción |
+| Demo pública | Hoy `https://cuentaclara.trazagrowth.com/` sirve la demo v0.3.2 con GitHub Pages y HTTPS forzado (`github.io/cuenta-clara/` redirige). Para producción hay que separar orígenes: devolver la demo a GitHub Pages u otro subdominio, o dedicar otro subdominio a producción | La demo sirve para enseñar el producto sin datos reales; no debe compartir origen con producción |
 | Staging (opcional) | `https://cuentaclara-staging.trazagrowth.com/` y un proyecto Supabase aparte | Probar migraciones, RLS y flujos con datos ficticios sin tocar producción |
 | API propia (opcional) | Si hace falta un Worker, usar `api-cuentaclara.trazagrowth.com` | Universal SSL solo cubre el dominio raíz y subdominios de **primer nivel**; `api.cuentaclara.trazagrowth.com` es de segundo nivel y exigiría Total TLS o Advanced Certificate Manager (pago) |
 | Correo saliente | Dominio `notificaciones.trazagrowth.com` verificado en Resend | Separa la reputación de envío del correo institucional y del dominio raíz |
@@ -167,12 +167,12 @@ Los importes son **precios de lista** a la fecha de consulta, sin impuestos ni c
 
 ### 2.2 Repositorio, entornos y configuración
 
-Hoy `assets/js/config.js` tiene `demoMode: true` y `siteUrl` apuntando a GitHub Pages. En la v0.3 no existe un build que separe entornos, así que hay que definirlo:
+Hoy `assets/js/config.js` tiene `demoMode: true` y `siteUrl` apuntando a `https://cuentaclara.trazagrowth.com/`; `sitemap.xml` usa también el subdominio. En la v0.3 no existe un build que separe entornos, así que hay que definirlo:
 
-- **Rama `main`:** demo pública en GitHub Pages. `demoMode: true`, datos semilla, backend desactivado.
+- **Rama `main`:** demo pública. Hoy se sirve en `https://cuentaclara.trazagrowth.com/` con GitHub Pages; `demoMode: true`, datos semilla, backend desactivado.
 - **Rama `produccion` (o un build con variables de entorno):** sitio real con `demoMode: false`, sin semillas, con URL y clave publicable de Supabase. Conectar Cloudflare Pages a esa rama. Si prefieres una sola rama, añade un paso de build que genere `config.js` desde variables de entorno; no dejes ambas configuraciones en el mismo archivo a mano.
-- **Nunca** publiques la configuración de producción en la demo ni la demo en el dominio de producción. Un `demoMode` equivocado en producción es un incidente de datos, no un error cosmético.
-- **Cambio de origen:** al pasar de `nelsonojeda78.github.io` a `cuentaclara.trazagrowth.com` cambia el origen del navegador. `localStorage`, la cola offline y el service worker anteriores **no se migran**. El respaldo JSON de la demo solo se puede importar en una instancia con `demoMode: true`, almacenamiento local y sesión de administración (por ejemplo, una demo v0.3 en el nuevo origen); en producción (`demoMode: false`, sin store local) no hay importación de respaldo: los datos reales se crean desde cero o se migran con un script autorizado a Supabase. Las cuentas y la outbox no se migran. Los usuarios deben volver a instalar la PWA.
+- **Nunca** publiques la configuración de producción en la demo ni la demo en el dominio de producción. Un `demoMode` equivocado en producción es un incidente de datos, no un error cosmético. Al 29 de diciembre de 2026 la demo ocupa el subdominio previsto para producción: antes de abrir datos reales, retira la demo de ese origen (GitHub Pages u otro subdominio) y despliega producción con Cloudflare Pages.
+- **Cambio de origen:** cada cambio de origen invalida el almacenamiento del navegador (por ejemplo, de `nelsonojeda78.github.io` a `cuentaclara.trazagrowth.com`, o de la demo a producción). `localStorage`, la cola offline y el service worker anteriores **no se migran**. El respaldo JSON de la demo solo se puede importar en una instancia con `demoMode: true`, almacenamiento local y sesión de administración (por ejemplo, una demo v0.3 en el nuevo origen); en producción (`demoMode: false`, sin store local) no hay importación de respaldo: los datos reales se crean desde cero o se migran con un script autorizado a Supabase. Las cuentas y la outbox no se migran. Los usuarios deben volver a instalar la PWA.
 - **URLs a actualizar:** `siteUrl` en `config.js` (enlaces de las actas PDF), canónicas de las páginas, `sitemap.xml`, `robots.txt`, enlaces a documentación, plantillas de correo de Supabase, `redirectTo` de Auth, `Access-Control-Allow-Origin` de Edge Functions y la lista de orígenes permitidos. El manifiesto PWA y el service worker usan rutas relativas, así que no necesitan cambiar al mudar de dominio; al servir el sitio en la raíz del subdominio el ámbito del service worker pasa a ser `/`.
 
 ### 2.3 Cuentas, accesos y continuidad de personas
@@ -216,6 +216,8 @@ El DNS de `trazagrowth.com` está en Cloudflare. **No cambies los nameservers** 
 
 ### 3.1 Ruta A · GitHub Pages con dominio personalizado
 
+> **Ya ejecutada para la demo en la v0.3.2.** El dominio `cuentaclara.trazagrowth.com` está configurado en GitHub Pages, el CNAME de Cloudflare existe en DNS only, el certificado está aprobado y **Enforce HTTPS** está activo. Esta sección queda como referencia y para reinstalar la configuración si hiciera falta.
+
 El despliegue actual usa un flujo de trabajo de GitHub Actions (`.github/workflows/pages.yml`), no una rama. Esto importa: con publicación por Actions, GitHub **no crea** un archivo `CNAME` y cualquier `CNAME` existente se ignora; el dominio se guarda en la configuración del repositorio.
 
 1. **(Recomendado) Verifica el dominio en tu cuenta de GitHub** antes de asociarlo, para reducir el riesgo de apropiación por terceros. Está en la configuración de la cuenta u organización, sección Pages, dominios verificados. Es opcional, pero es una buena práctica.
@@ -250,10 +252,10 @@ curl.exe -sSI http://cuentaclara.trazagrowth.com/ | Select-String -Pattern 'HTTP
 1. En Cloudflare: **Workers & Pages → Create → Pages → Connect to Git** y autoriza el repositorio `nelsonojeda78/cuenta-clara`.
 2. Configura el proyecto: nombre `cuenta-clara`; rama de producción `produccion` (o `main` mientras haces pruebas); framework preset **None**; comando de build vacío; directorio de salida la raíz del repositorio. El sitio es estático: no necesita build. Si más adelante generas `config.js` desde variables de entorno, ese paso va en el comando de build.
 3. Despliega y prueba primero la URL `https://<proyecto>.pages.dev`. Un proyecto puramente estático de Pages tiene solicitudes gratuitas ilimitadas; los límites de builds (500/mes en Free) y de archivos (20.000) están documentados.
-4. **Custom domains → Set up a custom domain**, escribe `cuentaclara.trazagrowth.com`. Al estar la zona en la misma cuenta de Cloudflare, Pages crea el registro DNS y el certificado automáticamente; el registro queda proxied (nube naranja). Si lo haces manualmente, crea un CNAME `cuentaclara` → `<proyecto>.pages.dev` con proxy naranja.
+4. **Custom domains → Set up a custom domain**, escribe `cuentaclara.trazagrowth.com`. Antes, retira el dominio personalizado de GitHub Pages (Settings → Pages) para que dos proyectos no reclamen el mismo hostname, y mueve la demo a GitHub Pages u otro subdominio. Al estar la zona en la misma cuenta de Cloudflare, Pages crea el registro DNS y el certificado automáticamente; el registro queda proxied (nube naranja). Si lo haces manualmente, crea un CNAME `cuentaclara` → `<proyecto>.pages.dev` con proxy naranja.
 5. Verifica con `curl.exe -sSI https://cuentaclara.trazagrowth.com/`, `curl.exe -sS https://cuentaclara.trazagrowth.com/ | Select-String 'Cuenta Clara'` y en el navegador. El certificado y el proxy los gestiona Cloudflare; no hay que configurar SSL/TLS entre Cloudflare y Pages.
 6. Añade `_headers` al repositorio (Fase 7) y decide si desactivas las URLs de vista previa para buscadores. En Cloudflare Pages cada push a la rama conectada genera un despliegue; los despliegues de vista previa sirven para revisar antes de publicar.
-7. Mantén GitHub Pages (rama `main`) como demo. Si quieres que el buscador no indexe la demo, añade `noindex` o un `robots.txt` adecuado; no comparten dominio, así que no hay canibalización de contenido.
+7. Mantén la demo en GitHub Pages (rama `main`) o en otro subdominio, separada de producción. Si quieres que el buscador no indexe la demo, añade `noindex` o un `robots.txt` adecuado; si comparten dominio, configura canónicas para evitar canibalización de contenido.
 
 ### 3.3 Problemas comunes en DNS y HTTPS
 
